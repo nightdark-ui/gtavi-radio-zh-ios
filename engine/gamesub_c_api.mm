@@ -16,7 +16,7 @@
 
 namespace {
 
-constexpr os_log_t kLog = OS_LOG_DEFAULT;
+#define GS_LOGE(...) os_log_error(OS_LOG_DEFAULT, __VA_ARGS__)
 
 void copy_err(char *buf, size_t len, const std::string &msg) {
     if (!buf || len == 0) return;
@@ -52,7 +52,7 @@ GS_Index *gs_index_open(const char *path, char *errbuf, size_t errbuf_len) {
     std::string err;
     if (!idx->open(path, err)) {
         copy_err(errbuf, errbuf_len, err.empty() ? "open failed" : err);
-        os_log_error(kLog, "gs_index_open failed: %{public}s", err.c_str());
+        GS_LOGE("gs_index_open failed: %{public}s", err.c_str());
         return nullptr;
     }
     return new GS_Index{std::move(idx)};
@@ -96,7 +96,7 @@ int gs_session_prepare(GS_Session *session, int input_sample_rate, int channels,
             session->indices, input_sample_rate, channels, session->roles);
     } catch (const std::exception &e) {
         copy_err(errbuf, errbuf_len, e.what());
-        os_log_error(kLog, "gs_session_prepare threw: %{public}s", e.what());
+        GS_LOGE("gs_session_prepare threw: %{public}s", e.what());
         return 0;
     } catch (...) {
         copy_err(errbuf, errbuf_len, "unknown exception");
@@ -128,7 +128,7 @@ int gs_session_attach_npc_conversations(GS_Session *session, const char *conv_bi
     const bool ok = session->impl->attach_npc_conversations(std::string(conv_bin_path), err);
     if (!ok) {
         copy_err(errbuf, errbuf_len, err);
-        os_log_error(kLog, "attach_npc_conversations failed: %{public}s", err.c_str());
+        GS_LOGE("attach_npc_conversations failed: %{public}s", err.c_str());
     }
     return ok ? 1 : 0;
 }
@@ -148,7 +148,7 @@ int gs_session_attach_police(GS_Session *session, const char *fp_index_path, con
         static_cast<uint32_t>(police_lib_index), err);
     if (!ok) {
         copy_err(errbuf, errbuf_len, err);
-        os_log_error(kLog, "attach_police failed: %{public}s", err.c_str());
+        GS_LOGE("attach_police failed: %{public}s", err.c_str());
     }
     return ok ? 1 : 0;
 }
