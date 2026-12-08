@@ -68,7 +68,7 @@ build_libevent() {
   cd /tmp/ev-src
   SDK="$(xcrun --sdk iphoneos --show-sdk-path)"
   FLAGS="-arch arm64 -isysroot $SDK -mios-version-min=17.0"
-  ./configure --host=arm64-apple-darwin --enable-static --disable-shared \
+  ./configure --host=aarch64-apple-darwin --enable-static --disable-shared \
     --disable-openssl --disable-libevent-regress --disable-samples \
     CFLAGS="$FLAGS" LDFLAGS="$FLAGS" --prefix="$PREFIX" >/tmp/ev-cfg.log 2>&1 \
     || { tail -20 /tmp/ev-cfg.log; return 1; }
