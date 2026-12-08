@@ -20,8 +20,8 @@ struct Settings: Codable, Equatable {
     /// 字幕整体上下微调（pt）
     var verticalOffset: Double = 0
 
-    var micGain: Double = 2.5
-    var silenceDb: Double = -70
+    var micGain: Double = 3.5
+    var silenceDb: Double = -78
     /// 0 = 极限高敏，1 = 增强均衡，2 = 标准省电
     var sensitivity: Int = 0
     var syncOffsetMs: Double = 0
@@ -39,9 +39,12 @@ enum SettingsStore {
 
     static func load() -> Settings {
         guard let data = UserDefaults.standard.data(forKey: key),
-              let decoded = try? JSONDecoder().decode(Settings.self, from: data) else {
+              var decoded = try? JSONDecoder().decode(Settings.self, from: data) else {
             return Settings()
         }
+        // iOS 单麦实测电平偏低：把还停留在旧默认值的用户迁移到新默认值
+        if decoded.micGain == 2.5 { decoded.micGain = 3.5 }
+        if decoded.silenceDb == -70 { decoded.silenceDb = -78 }
         return decoded
     }
 
@@ -61,8 +64,8 @@ extension Settings {
         }
     }
 
-    /// 步进间隔：极限/均衡 400ms，省电 520ms（iPad M4 单核足够，比 Android 更快出字）
+    /// 步进间隔：极限/均衡 350ms（警用短播报靠它抢时间），省电 500ms
     var stepInterval: Double {
-        sensitivity >= 2 ? 0.52 : 0.40
+        sensitivity >= 2 ? 0.50 : 0.35
     }
 }

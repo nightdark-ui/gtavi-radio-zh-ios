@@ -73,6 +73,7 @@ final class AppModel: ObservableObject {
     @Published var tapRestarts = 0
     @Published var policeStatus = "未安装"
     @Published var policeHits = 0
+    @Published var inputName = "内置麦克风"
 
     // 警用扩展包
     @Published var policeInstalled = false
@@ -196,8 +197,8 @@ final class AppModel: ObservableObject {
             if abs(tapRate - rate) > 1 {
                 NSLog("[gs] tap rate %.0f != session %.0f, rebuild", tapRate, rate)
                 _ = core.makeSession(rate: tapRate, channels: 1)
-                applySettings()
             }
+            applySettings()
             isRunning = true
             phase = .searching
             statusText = "监听中"
@@ -243,13 +244,15 @@ final class AppModel: ObservableObject {
     private func applySettings() {
         var cfg = EngineConfig()
         cfg.silenceDb = settings.silenceDb
-        cfg.minVotes = 9
-        cfg.margin = 1.55
-        cfg.micGain = settings.micGain
+        cfg.minVotes = 8
+        cfg.margin = 1.45
+        // 数字/有线输入已经有满幅电平，再乘增益只会削顶
+        cfg.micGain = capture.isWiredInput ? min(settings.micGain, 1.0) : settings.micGain
         cfg.sensitivity = settings.engineSensitivity
         cfg.micPolicy = 0
         core.configure(cfg)
         core.setPoliceEnabled(settings.enablePolice)
+        inputName = capture.inputName
     }
 
     // MARK: - 计时
@@ -460,8 +463,9 @@ final class AppModel: ObservableObject {
             if core.sampleRate == 0 || abs(core.sampleRate - rate) > 1 {
                 _ = core.makeSession(rate: rate, channels: 1)
                 sessionBuilds += 1
-                applySettings()
             }
+            // 输入路由可能变了（插拔 USB 声卡），重新下发增益/阈值
+            applySettings()
             isRunning = true
             phase = .searching
             statusText = "监听中"

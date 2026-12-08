@@ -16,8 +16,29 @@ final class AudioCapture {
     private(set) var tapRate: Double = 0
     private(set) var isRunning = false
     private(set) var lastStartTime: TimeInterval = 0
+    private(set) var inputName: String = "内置麦克风"
+    private(set) var isWiredInput = false
 
     var engineRunning: Bool { engine.isRunning }
+
+    private static let wiredPorts: Set<AVAudioSession.Port> = [
+        .usbAudio, .lineIn, .displayPort, .headsetMic, .carAudio
+    ]
+
+    /// 有线/数字输入优先（USB 声卡、采集卡 UAC、光纤转 USB）
+    private func preferWiredInput() {
+        let session = AVAudioSession.sharedInstance()
+        guard let inputs = session.availableInputs, !inputs.isEmpty else { return }
+        if let wired = inputs.first(where: { Self.wiredPorts.contains($0.portType) }) {
+            try? session.setPreferredInput(wired)
+        }
+    }
+
+    func refreshInputInfo() {
+        let port = AVAudioSession.sharedInstance().currentRoute.inputs.first
+        inputName = port?.portName ?? "内置麦克风"
+        isWiredInput = port.map { Self.wiredPorts.contains($0.portType) } ?? false
+    }
 
     // MARK: - 会话
 
@@ -31,6 +52,8 @@ final class AudioCapture {
         try? session.setPreferredIOBufferDuration(0.02)
         try? session.setPreferredInputNumberOfChannels(1)
         try session.setActive(true, options: [])
+        preferWiredInput()
+        refreshInputInfo()
         return session.sampleRate > 0 ? session.sampleRate : 48_000
     }
 
@@ -63,6 +86,7 @@ final class AudioCapture {
         try engine.start()
         isRunning = true
         lastStartTime = ProcessInfo.processInfo.systemUptime
+        refreshInputInfo()
         return tapRate
     }
 

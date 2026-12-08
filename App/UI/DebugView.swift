@@ -66,6 +66,10 @@ struct DebugView: View {
                 metric("警用库", model.policeStatus)
                 metric("警用命中", "\(model.policeHits) 次")
             }
+            GridRow {
+                metric("输入源", model.inputName)
+                metric("采音", "\(model.effChannels)/\(model.physChannels) ch")
+            }
         }
         .font(.system(size: 13))
     }
