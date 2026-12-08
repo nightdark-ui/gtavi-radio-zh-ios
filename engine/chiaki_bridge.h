@@ -10,7 +10,7 @@ extern "C" {
 /// P4：chiaki-ng 链接探针（真机返回 1，模拟器返回 0）
 int gs_chiaki_linked(void);
 
-/// 发现到的主机信息（由 C 侧回调给出，字符串仅在回调期间有效）
+/// 发现到的主机信息（字符串仅在回调期间有效）
 typedef struct gs_discovered_host_t
 {
     const char *host_id;
@@ -19,13 +19,29 @@ typedef struct gs_discovered_host_t
     int is_ps5;
     int state;            // 0 unknown / 1 ready / 2 standby
     int request_port;
-    const char *app_name; // 正在运行的游戏（可能为空）
+    const char *app_name;
 } gs_discovered_host;
 
 typedef void (*gs_host_cb)(const gs_discovered_host *host, void *user);
 
-/// 局域网搜索 PS5/PS4，阻塞 timeout_ms；每发现一台回调一次。返回发现数量（<0 表示失败）
+/// 局域网搜索 PS5/PS4，阻塞 timeout_ms。返回发现数量（<0 失败）
 int gs_chiaki_discover(int timeout_ms, gs_host_cb cb, void *user);
+
+/// 会话事件（type 与 ChiakiEventType 对齐，text 为可读描述）
+typedef void (*gs_event_cb)(int type, const char *text, void *user);
+
+/// 建立串流会话。
+/// host: IP 或主机名；regist_key_hex: chiaki 配置里的 rp_regist_key（十六进制）；
+/// psn_account_id_b64: PSN 账号 ID（Base64）；ps5: 0/1
+/// 返回 0 成功，<0 失败
+int gs_chiaki_connect(const char *host, const char *regist_key_hex,
+                      const char *psn_account_id_b64, int ps5,
+                      gs_event_cb cb, void *user);
+
+void gs_chiaki_disconnect(void);
+
+/// 音频接收统计（用于确认 Takion 音频通道是否打通）
+void gs_chiaki_audio_stats(int *frames, int *channels, int *rate, int *bits, int *last_bytes);
 
 #ifdef __cplusplus
 }

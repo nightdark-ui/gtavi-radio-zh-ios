@@ -1,6 +1,7 @@
 #include "chiaki_bridge.h"
 
 #include <TargetConditionals.h>
+#include <stdio.h>
 #include <string.h>
 #include <unistd.h>
 
@@ -9,8 +10,107 @@
 #include <chiaki/session.h>
 #include <chiaki/log.h>
 #include <chiaki/discovery.h>
+#include <chiaki/audio.h>
 
 static ChiakiLog gs_log;
+static ChiakiSession gs_session;
+static int gs_session_live = 0;
+static gs_event_cb gs_ev = NULL;
+static void *gs_ev_user = NULL;
+
+/* 音频通道统计 */
+static volatile int gs_audio_frames = 0;
+static volatile int gs_audio_channels = 0;
+static volatile int gs_audio_rate = 0;
+static volatile int gs_audio_bits = 0;
+static volatile int gs_audio_last = 0;
+
+static void gs_audio_frame_cb(uint8_t *buf, size_t buf_size, ChiakiAudioHeader *header, void *user)
+{
+    (void)buf;
+    (void)user;
+    gs_audio_frames++;
+    gs_audio_last = (int)buf_size;
+    if (header) {
+        gs_audio_channels = header->channels;
+        gs_audio_rate = (int)header->rate;
+        gs_audio_bits = header->bits;
+    }
+}
+
+static void gs_event_cb(ChiakiEvent *event, void *user)
+{
+    (void)user;
+    if (!event || !gs_ev) {
+        return;
+    }
+    char text[160];
+    text[0] = '\0';
+    switch (event->type) {
+    case CHIAKI_EVENT_CONNECTED:
+        snprintf(text, sizeof(text), "已连接");
+        break;
+    case CHIAKI_EVENT_REGIST:
+        snprintf(text, sizeof(text), "注册信息已收到");
+        break;
+    case CHIAKI_EVENT_NICKNAME_RECEIVED:
+        snprintf(text, sizeof(text), "主机昵称已收到");
+        break;
+    case CHIAKI_EVENT_LOGIN_PIN_REQUEST:
+        snprintf(text, sizeof(text), "主机请求配对码（PIN）");
+        break;
+    case CHIAKI_EVENT_QUIT:
+        snprintf(text, sizeof(text), "会话结束：%s",
+                 event->quit.reason_str ? event->quit.reason_str
+                                        : chiaki_quit_reason_string(event->quit.reason));
+        break;
+    default:
+        snprintf(text, sizeof(text), "事件 %d", (int)event->type);
+        break;
+    }
+    gs_ev((int)event->type, text, gs_ev_user);
+}
+
+static int hex_to_bytes(const char *hex, uint8_t *out, size_t out_len)
+{
+    if (!hex) {
+        return -1;
+    }
+    size_t n = strlen(hex);
+    if (n % 2 != 0 || n / 2 > out_len) {
+        return -1;
+    }
+    for (size_t i = 0; i < n / 2; i++) {
+        unsigned v = 0;
+        if (sscanf(hex + i * 2, "%2x", &v) != 1) {
+            return -1;
+        }
+        out[i] = (uint8_t)v;
+    }
+    return (int)(n / 2);
+}
+
+int gs_chiaki_linked(void)
+{
+    const void *fns[] = {
+        (const void *)chiaki_session_init,
+        (const void *)chiaki_session_start,
+        (const void *)chiaki_session_stop,
+        (const void *)chiaki_session_fini,
+        (const void *)chiaki_session_join,
+        (const void *)chiaki_discovery_init,
+        (const void *)chiaki_session_set_audio_sink,
+    };
+    const unsigned n = (unsigned)(sizeof(fns) / sizeof(fns[0]));
+    for (unsigned i = 0; i < n; i++) {
+        if (!fns[i]) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+static void gs_disc_cb(ChiakiDiscoveryHost *host, void *user);
 
 typedef struct {
     gs_host_cb cb;
@@ -35,25 +135,6 @@ static void gs_disc_cb(ChiakiDiscoveryHost *host, void *user)
     out.app_name = host->running_app_name;
     state->cb(&out, state->ctx);
     state->count++;
-}
-
-int gs_chiaki_linked(void)
-{
-    const void *fns[] = {
-        (const void *)chiaki_session_init,
-        (const void *)chiaki_session_start,
-        (const void *)chiaki_session_stop,
-        (const void *)chiaki_session_fini,
-        (const void *)chiaki_session_join,
-        (const void *)chiaki_discovery_init,
-    };
-    const unsigned n = (unsigned)(sizeof(fns) / sizeof(fns[0]));
-    for (unsigned i = 0; i < n; i++) {
-        if (!fns[i]) {
-            return 0;
-        }
-    }
-    return 1;
 }
 
 int gs_chiaki_discover(int timeout_ms, gs_host_cb cb, void *user)
@@ -85,19 +166,106 @@ int gs_chiaki_discover(int timeout_ms, gs_host_cb cb, void *user)
     return state.count;
 }
 
-#else  // 模拟器：静态库只有 arm64 真机切片
-
-int gs_chiaki_linked(void)
+int gs_chiaki_connect(const char *host, const char *regist_key_hex,
+                      const char *psn_account_id_b64, int ps5,
+                      gs_event_cb cb, void *user)
 {
+    (void)psn_account_id_b64; // PSN 远程串流才需要，局域网可留空
+    if (gs_session_live) {
+        gs_chiaki_disconnect();
+    }
+    if (!host || !*host) {
+        return -1;
+    }
+
+    chiaki_log_init(&gs_log, CHIAKI_LOG_ERROR, NULL, NULL);
+
+    ChiakiConnectInfo info;
+    memset(&info, 0, sizeof(info));
+    info.ps5 = ps5 != 0;
+    info.host = host;
+    info.video_profile_auto_downgrade = true;
+    info.enable_dualsense = false;
+    info.auto_regist = false;
+
+    if (regist_key_hex && *regist_key_hex) {
+        if (hex_to_bytes(regist_key_hex, (uint8_t *)info.regist_key, sizeof(info.regist_key)) < 0) {
+            return -2;
+        }
+    }
+
+    ChiakiErrorCode err = chiaki_session_init(&gs_session, &info, &gs_log);
+    if (err != CHIAKI_ERR_SUCCESS) {
+        return -3;
+    }
+
+    gs_ev = cb;
+    gs_ev_user = user;
+    if (cb) {
+        chiaki_session_set_event_cb(&gs_session, gs_event_cb, NULL);
+    }
+
+    ChiakiAudioSink sink;
+    memset(&sink, 0, sizeof(sink));
+    sink.frame = gs_audio_frame_cb;
+    gs_audio_frames = 0;
+    gs_audio_channels = 0;
+    gs_audio_rate = 0;
+    gs_audio_bits = 0;
+    gs_audio_last = 0;
+    chiaki_session_set_audio_sink(&gs_session, &sink);
+
+    err = chiaki_session_start(&gs_session);
+    if (err != CHIAKI_ERR_SUCCESS) {
+        chiaki_session_fini(&gs_session);
+        return -4;
+    }
+    gs_session_live = 1;
     return 0;
 }
 
+void gs_chiaki_disconnect(void)
+{
+    if (!gs_session_live) {
+        return;
+    }
+    chiaki_session_stop(&gs_session);
+    chiaki_session_fini(&gs_session);
+    gs_session_live = 0;
+}
+
+void gs_chiaki_audio_stats(int *frames, int *channels, int *rate, int *bits, int *last_bytes)
+{
+    if (frames) *frames = gs_audio_frames;
+    if (channels) *channels = gs_audio_channels;
+    if (rate) *rate = gs_audio_rate;
+    if (bits) *bits = gs_audio_bits;
+    if (last_bytes) *last_bytes = gs_audio_last;
+}
+
+#else  // 模拟器：静态库只有 arm64 真机切片
+
+int gs_chiaki_linked(void) { return 0; }
 int gs_chiaki_discover(int timeout_ms, gs_host_cb cb, void *user)
 {
-    (void)timeout_ms;
-    (void)cb;
-    (void)user;
+    (void)timeout_ms; (void)cb; (void)user;
     return -3;
+}
+int gs_chiaki_connect(const char *host, const char *regist_key_hex,
+                      const char *psn_account_id_b64, int ps5,
+                      gs_event_cb cb, void *user)
+{
+    (void)host; (void)regist_key_hex; (void)psn_account_id_b64; (void)ps5; (void)cb; (void)user;
+    return -5;
+}
+void gs_chiaki_disconnect(void) {}
+void gs_chiaki_audio_stats(int *frames, int *channels, int *rate, int *bits, int *last_bytes)
+{
+    if (frames) *frames = 0;
+    if (channels) *channels = 0;
+    if (rate) *rate = 0;
+    if (bits) *bits = 0;
+    if (last_bytes) *last_bytes = 0;
 }
 
 #endif

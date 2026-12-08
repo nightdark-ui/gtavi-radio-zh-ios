@@ -2,6 +2,8 @@ import SwiftUI
 import UIKit
 
 struct DebugView: View {
+    @State private var registKey = ""
+    @State private var sessionLog = ""
     @ObservedObject var model: AppModel
     @Environment(\.dismiss) private var dismiss
 
@@ -81,6 +83,35 @@ struct DebugView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                TextField("regist_key（十六进制，可留空）", text: $registKey)
+                    .textFieldStyle(.roundedBorder)
+                    .autocorrectionDisabled()
+                    .textInputAutocapitalization(.never)
+                HStack {
+                    Button("连接选中的主机") {
+                        guard let host = model.discoveredHosts.first else { return }
+                        sessionLog = "连接 \(host.address)…"
+                        _ = ChiakiStreamingClient.connect(host: host.address,
+                                                          registKey: registKey,
+                                                          psnAccountId: "",
+                                                          ps5: host.isPS5) { message in
+                            sessionLog = message
+                        }
+                    }
+                    .buttonStyle(.bordered)
+                    .disabled(model.discoveredHosts.isEmpty)
+                    Button("断开") { ChiakiStreamingClient.disconnect(); sessionLog = "已断开" }
+                        .buttonStyle(.bordered)
+                }
+                Text(sessionLog.isEmpty ? "未连接" : sessionLog)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                let stats = ChiakiStreamingClient.audioStats()
+                Text("音频帧 \(stats.frames) · \(stats.channels)ch/\(stats.rate)Hz/\(stats.bits)bit · 末帧 \(stats.lastBytes) B")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
             }
             GridRow {
                 metric("版本", model.appVersion)
