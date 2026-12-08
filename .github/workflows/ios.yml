@@ -57,6 +57,13 @@ jobs:
           unzip -o /tmp/hud.zip -d Resources/hud
           ls -lh Resources/hud
 
+      - name: Read version
+        id: ver
+        run: |
+          V=$(grep -m1 'MARKETING_VERSION' project.yml | sed -E 's/.*"([^"]+)".*/\1/')
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          echo "building version $V"
+
       - name: Generate Xcode project
         run: xcodegen generate
 
@@ -110,8 +117,8 @@ jobs:
       - name: Publish IPA to Releases
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: latest-ipa
-          name: 最新构建 · 未签名 IPA
+          tag_name: v${{ steps.ver.outputs.version }}
+          name: v${{ steps.ver.outputs.version }} · 未签名 IPA
           make_latest: true
           body: |
             由 GitHub Actions 自动构建（commit `${{ github.sha }}`）。
