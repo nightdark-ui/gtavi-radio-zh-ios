@@ -98,6 +98,7 @@ final class AppModel: ObservableObject {
     @Published var appVersion: String = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "?"
     @Published var hudPackReady = false
     @Published var mainProgress: Double = 0
+    @Published var mainPos: Double = 0
 
     // 警用扩展包
     @Published var policeInstalled = false
@@ -486,7 +487,7 @@ final class AppModel: ObservableObject {
     private func insertPoliceLine(track: Int, cue: Cue) {
         if let last = policeLines.first, last.track == track { return }
         let line = PoliceLine(track: track,
-                              speaker: cue.speaker,
+                              speaker: Self.localizedSpeaker(cue.speaker),
                               zh: cue.zh,
                               src: cue.src,
                               at: ProcessInfo.processInfo.systemUptime)
@@ -527,6 +528,7 @@ final class AppModel: ObservableObject {
                 monoTrack = currentTrack
                 monoPos = pos
             }
+            mainPos = pos
             let index = Self.activeCueIndex(cues, pos: pos)
             if index != activeIndex {
                 activeIndex = index
@@ -739,14 +741,14 @@ final class AppModel: ObservableObject {
     /// 当前主区字幕（UI 用）
     var activeCue: Cue? {
         guard activeIndex >= 0, activeIndex < cues.count else { return nil }
-        return cues[activeIndex]
+        let cue = cues[activeIndex]
+        return mainPos < cue.end + 0.5 ? cue : nil
     }
 
     /// 屏幕上实际要显示的那一句：锁定状态下即使还没到第一句，也显示最近一句，避免常驻“监听中”
     var displayCue: Cue? {
         if let cue = activeCue { return cue }
         if let npc = npcCue { return npc }
-        if phase == .locked, !cues.isEmpty { return cues[0] }
         return nil
     }
 
@@ -761,6 +763,25 @@ final class AppModel: ObservableObject {
     }
 
     /// 宽松取句：只判断"已开始"，不要求还在句内（NPC 短句经常刚好越过句末）
+    /// 把库里英文说话人前缀本地化；认不出的英文前缀直接隐藏
+    static func localizedSpeaker(_ raw: String) -> String {
+        let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return "" }
+        let lower = text.lowercased()
+        if lower.contains("heli") || lower.contains("air unit") || lower.contains("chopper") || lower.contains("aviation") {
+            return "空中"
+        }
+        if lower.contains("central") || lower.contains("dispatch") || lower.contains("control") || lower.contains("operator") {
+            return "调度"
+        }
+        if lower.contains("supervisor") || lower.contains("chief") { return "主管" }
+        if lower.contains("unit") || lower.contains("officer") || lower.contains("patrol") || lower.contains("deputy") || lower.contains("trooper") {
+            return "警员"
+        }
+        if text.unicodeScalars.contains(where: { $0.value >= 0x4E00 && $0.value <= 0x9FFF }) { return text }
+        return ""
+    }
+
     static func nearestCue(_ cues: [Cue], pos: Double) -> Cue? {
         let idx = activeCueIndex(cues, pos: pos)
         guard idx >= 0 else { return cues.first }

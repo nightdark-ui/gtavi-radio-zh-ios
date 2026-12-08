@@ -230,7 +230,8 @@ struct GiantSubtitleView: View {
             if !cue.zh.isEmpty { return cue.zh }
             if !cue.src.isEmpty { return cue.src }
         }
-        return model.statusText
+        // 已锁定但当前处在句间空档：留白，不要把「监听中」常驻在屏幕上
+        return model.phase == .locked ? "" : model.statusText
     }
 
     // MARK: - 警用列表
@@ -274,7 +275,7 @@ struct GiantSubtitleView: View {
     }
 
     private func displayText(_ cue: Cue) -> String {
-        let speaker = cue.speaker.trimmingCharacters(in: .whitespacesAndNewlines)
+        let speaker = AppModel.localizedSpeaker(cue.speaker)
         if speaker.isEmpty { return cue.zh }
         return "\(speaker)：\(cue.zh)"
     }
