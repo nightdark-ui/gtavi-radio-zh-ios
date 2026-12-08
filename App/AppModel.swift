@@ -94,6 +94,8 @@ final class AppModel: ObservableObject {
     @Published var policeLines: [PoliceLine] = []
     @Published var hudLine1 = ""
     @Published var hudLine2 = ""
+    @Published var hudRows: [HUDRow] = []
+    @Published var mainProgress: Double = 0
 
     // 警用扩展包
     @Published var policeInstalled = false
@@ -490,6 +492,7 @@ final class AppModel: ObservableObject {
             hudState.apply(effects, now: ProcessInfo.processInfo.systemUptime)
             hudLine1 = hudState.line1
             hudLine2 = hudState.line2
+            hudRows = hudState.cardRows
         }
     }
 
@@ -524,6 +527,11 @@ final class AppModel: ObservableObject {
                 prevCue = index > 0 ? cues[index - 1] : nil
                 nextCue = (index >= 0 && index + 1 < cues.count) ? cues[index + 1] : nil
             }
+            if index >= 0, index < cues.count {
+                let cue = cues[index]
+                let span = max(0.01, cue.end - cue.start)
+                mainProgress = min(max((pos - cue.start) / span, 0), 1)
+            }
         }
 
         if npcTrackN > 0, !npcCues.isEmpty {
@@ -535,8 +543,10 @@ final class AppModel: ObservableObject {
         prunePoliceLines()
 
         if !hudState.isFresh, !(hudLine1.isEmpty && hudLine2.isEmpty) {
+            hudState.clear()
             hudLine1 = ""
             hudLine2 = ""
+            hudRows = []
         }
     }
 
@@ -712,6 +722,12 @@ final class AppModel: ObservableObject {
         if !info.stationZh.isEmpty { return info.stationZh }
         if !info.stationEn.isEmpty { return info.stationEn }
         return info.title
+    }
+
+    /// 当前主区是否是音乐库（决定是否显示歌词进度条）
+    var isMusicTrack: Bool {
+        guard currentLib >= 0, currentLib < core.loadedPackIds.count else { return false }
+        return core.loadedPackIds[currentLib] == "music"
     }
 
     /// 当前主区字幕（UI 用）

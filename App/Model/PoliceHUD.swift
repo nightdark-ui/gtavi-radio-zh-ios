@@ -1,18 +1,51 @@
 import Foundation
 
-/// 把一条警用播报的 effects 归约成"警情状态"，供 E1 顶部通栏显示
+struct HUDRow: Identifiable {
+    let id = UUID()
+    let key: String
+    let value: String
+}
+
+/// 警情状态：把多条警用播报「合并」成一个持续更新的画像
+/// 规则：
+///  - 衣物按部位更新（top/bottom/hat/shoes…），removedItem 会移除对应项
+///  - 载具换车即替换（新 mobility 覆盖旧载具）
+///  - 位置按角色分开：事发地/最后出现 vs 警力部署点
+///  - 支援单位按单位号合并阶段（ordered → en_route → on_scene）
+///  - 目视/搜索/重大事件取最新
+///  - 全部字段 30 秒无更新整体过期
 struct PoliceHUDState {
-    var visual: String?
-    var suspects: String?
-    var clothing: [String] = []
-    var vehicle: String?
-    var location: String?
-    var units: [String] = []
-    var search: String?
-    var alert: String?
-    var updatedAt: TimeInterval = 0
+    struct Clothing: Equatable {
+        let part: String
+        let text: String
+    }
+
+    struct Unit: Equatable {
+        let unit: String
+        var stage: String
+    }
+
+    private(set) var names: [String] = []
+    private(set) var appearance: [String] = []
+    private(set) var clothing: [Clothing] = []
+    private(set) var vehicle: String?
+    private(set) var location: String?
+    private(set) var destination: String?
+    private(set) var units: [Unit] = []
+    private(set) var visual: String?
+    private(set) var suspectsLabel: String?
+    private(set) var searching = false
+    private(set) var alert: String?
+    private(set) var updatedAt: TimeInterval = 0
 
     var isFresh: Bool { ProcessInfo.processInfo.systemUptime - updatedAt < 30 }
+    var isEmpty: Bool {
+        names.isEmpty && appearance.isEmpty && clothing.isEmpty && vehicle == nil
+            && location == nil && destination == nil && units.isEmpty
+            && visual == nil && suspectsLabel == nil && !searching && alert == nil
+    }
+
+    // MARK: - 归约
 
     mutating func apply(_ effects: PoliceEffects, now: TimeInterval) {
         for item in effects.items {
@@ -20,35 +53,27 @@ struct PoliceHUDState {
                   let values = item["values"] as? [String: Any] else { continue }
             switch target {
             case "visual":
-                if let state = Self.str(values["state"]) { visual = Self.visualLabel(state) }
+                if let label = Self.str(values["state"]).flatMap(Self.visualLabel) { visual = label }
             case "suspects":
-                suspects = Self.str(values["label"]) ?? Self.str(values["state"]).flatMap(Self.suspectLabel)
+                suspectsLabel = Self.str(values["label"]) ?? Self.str(values["state"]).flatMap(Self.suspectLabel)
             case "clothing":
-                if let parts = values["parts"] as? [String: [String: Any]] {
-                    for (_, part) in parts {
-                        if let text = Self.str(part["description"]) ?? Self.clothingText(part) {
-                            Self.appendUnique(text, to: &clothing, cap: 2)
-                        }
-                    }
-                }
+                mergeClothing(values)
+            case "appearance":
+                mergeAppearance(values)
             case "mobility":
-                vehicle = Self.vehicleText(values)
+                if let text = Self.vehicleText(values) { vehicle = text }
             case "location":
-                if let place = Self.str(values["place"]) {
-                    let direction = Self.chinese(Self.str(values["direction"]))
-                    location = direction.map { "\(place) · \($0)" } ?? place
-                }
+                mergeLocation(values)
             case "deployment":
-                if let unit = Self.str(values["unit"]) {
-                    let stage = Self.str(values["stage"]).flatMap(Self.stageLabel) ?? ""
-                    Self.appendUnique(stage.isEmpty ? unit : "\(unit) \(stage)", to: &units, cap: 2)
-                }
+                mergeDeployment(values)
             case "search":
-                if let state = Self.str(values["state"]), state == "ordered" { search = "搜索中" }
+                if Self.str(values["state"]) == "ordered" { searching = true }
             case "majorEvent":
-                alert = Self.chinese(Self.str(values["label"]))
+                if let label = Self.chinese(Self.str(values["label"])) { alert = label }
             case "threat":
-                alert = Self.chinese(Self.str(values["label"])) ?? Self.chinese(Self.str(values["weaponClass"]))
+                if let label = Self.chinese(Self.str(values["label"])) ?? Self.chinese(Self.str(values["weaponClass"])) {
+                    alert = label
+                }
             default:
                 break
             }
@@ -56,49 +81,123 @@ struct PoliceHUDState {
         updatedAt = now
     }
 
+    mutating func clear() {
+        self = PoliceHUDState()
+    }
+
+    private mutating func mergeClothing(_ values: [String: Any]) {
+        if let parts = values["parts"] as? [String: [String: Any]] {
+            for (part, detail) in parts {
+                guard let text = Self.clothingText(detail) else { continue }
+                clothing.removeAll { $0.part == part }
+                clothing.append(Clothing(part: part, text: text))
+            }
+            if clothing.count > 4 { clothing.removeFirst(clothing.count - 4) }
+        }
+        if let removed = Self.chinese(Self.str(values["removedItem"])) {
+            clothing.removeAll { $0.text.contains(removed) || removed.contains($0.text) }
+        }
+    }
+
+    private mutating func mergeAppearance(_ values: [String: Any]) {
+        if let attributes = values["attributes"] as? [String: [String: Any]] {
+            for (key, detail) in attributes {
+                guard let text = Self.chinese(Self.str(detail["description"])) else { continue }
+                appearance.removeAll { $0.hasPrefix(Self.attributeLabel(key)) }
+                appearance.append("\(Self.attributeLabel(key)) \(text)")
+            }
+            if appearance.count > 3 { appearance.removeFirst(appearance.count - 3) }
+        }
+        if let name = Self.chinese(Self.str(values["name"])), !names.contains(name) {
+            names.append(name)
+            if names.count > 2 { names.removeFirst(names.count - 2) }
+        }
+    }
+
+    private mutating func mergeLocation(_ values: [String: Any]) {
+        guard let place = Self.chinese(Self.str(values["place"])) else { return }
+        let direction = Self.chinese(Self.str(values["direction"]))
+        let text = direction.map { "\(place) · \($0)" } ?? place
+        let role = Self.str(values["role"]) ?? "reported"
+        if role == "police_destination" || role == "roadblock_site" {
+            destination = text
+        } else {
+            location = text
+        }
+    }
+
+    private mutating func mergeDeployment(_ values: [String: Any]) {
+        guard let unit = Self.str(values["unit"]) else { return }
+        let stage = Self.str(values["stage"]).flatMap(Self.stageLabel) ?? ""
+        if let index = units.firstIndex(where: { $0.unit == unit }) {
+            if !stage.isEmpty { units[index].stage = stage }
+            let moved = units.remove(at: index)
+            units.insert(moved, at: 0)
+        } else {
+            units.insert(Unit(unit: unit, stage: stage), at: 0)
+        }
+        if units.count > 3 { units.removeLast(units.count - 3) }
+    }
+
+    // MARK: - 展示
+
+    /// 顶部通栏第一行：状态级信息
     var line1: String {
         var parts: [String] = []
         if let visual { parts.append(visual) }
-        if let suspects { parts.append("嫌疑人 \(suspects)") }
-        if let search { parts.append(search) }
+        if let suspectsLabel { parts.append("嫌疑人 \(suspectsLabel)") }
+        if !names.isEmpty { parts.append(names.joined(separator: " / ")) }
+        if searching { parts.append("搜索中") }
         if let alert { parts.append(alert) }
         return parts.joined(separator: " · ")
     }
 
+    /// 顶部通栏第二行：细节
     var line2: String {
         var parts: [String] = []
-        if let first = clothing.first { parts.append(first) }
+        if let first = clothing.first?.text { parts.append(first) }
         if let vehicle { parts.append(vehicle) }
         if let location { parts.append(location) }
-        if !units.isEmpty { parts.append(units.joined(separator: " / ")) }
+        if !units.isEmpty {
+            parts.append(units.prefix(2).map { $0.stage.isEmpty ? $0.unit : "\($0.unit) \($0.stage)" }.joined(separator: " / "))
+        }
         return parts.joined(separator: " · ")
     }
 
-    var isEmpty: Bool { line1.isEmpty && line2.isEmpty }
+    /// 右侧详细卡的行（有序）
+    var cardRows: [HUDRow] {
+        var rows: [HUDRow] = []
+        if !names.isEmpty { rows.append(HUDRow(key: "嫌疑人", value: names.joined(separator: " / "))) }
+        if let suspectsLabel, names.isEmpty { rows.append(HUDRow(key: "人数", value: suspectsLabel)) }
+        if !appearance.isEmpty { rows.append(HUDRow(key: "外貌", value: appearance.joined(separator: " · "))) }
+        if !clothing.isEmpty { rows.append(HUDRow(key: "衣物", value: clothing.map(\.text).joined(separator: " / "))) }
+        if let vehicle { rows.append(HUDRow(key: "载具", value: vehicle)) }
+        if let location { rows.append(HUDRow(key: "位置", value: location)) }
+        if let destination { rows.append(HUDRow(key: "部署点", value: destination)) }
+        if !units.isEmpty {
+            rows.append(HUDRow(key: "支援", value: units.map { $0.stage.isEmpty ? $0.unit : "\($0.unit) \($0.stage)" }.joined(separator: " / ")))
+        }
+        if let visual { rows.append(HUDRow(key: "状态", value: visual)) }
+        if searching { rows.append(HUDRow(key: "搜索", value: "进行中")) }
+        if let alert { rows.append(HUDRow(key: "事件", value: alert)) }
+        return rows
+    }
 
-    // MARK: - 渲染辅助
+    // MARK: - 工具
 
     private static func str(_ value: Any?) -> String? {
         guard let text = value as? String, !text.isEmpty else { return nil }
         return text
     }
 
-    private static func appendUnique(_ text: String, to list: inout [String], cap: Int) {
-        guard !text.isEmpty, !list.contains(text) else { return }
-        list.append(text)
-        if list.count > cap { list.removeFirst(list.count - cap) }
-    }
-
-    /// 只保留含中文的文本；纯英文键名直接丢弃
     private static func chinese(_ text: String?) -> String? {
         guard let text, !text.isEmpty else { return nil }
-        let hasCJK = text.unicodeScalars.contains { $0.value >= 0x4E00 && $0.value <= 0x9FFF }
-        return hasCJK ? text : nil
+        return text.unicodeScalars.contains { $0.value >= 0x4E00 && $0.value <= 0x9FFF } ? text : nil
     }
 
-    private static func clothingText(_ part: [String: Any]) -> String? {
-        let type = chinese(part["type"] as? String)
-        let color = chinese(part["colorLabel"] as? String)
+    private static func clothingText(_ detail: [String: Any]) -> String? {
+        let type = chinese(detail["type"] as? String)
+        let color = chinese(detail["colorLabel"] as? String)
         switch (color, type) {
         case let (c?, t?): return "\(c)\(t)"
         case let (nil, t?): return t
@@ -112,11 +211,30 @@ struct PoliceHUDState {
         let klass = chinese(values["model"] as? String) ?? chinese(values["vehicleClass"] as? String)
         let direction = chinese(values["direction"] as? String)
         var text = [color, klass].compactMap { $0 }.joined()
-        if text.isEmpty, let mode = values["mode"] as? String {
-            text = mode == "motorcycle" ? "摩托车" : (mode == "boat" ? "船" : "车辆")
+        if text.isEmpty {
+            switch str(values["mode"]) {
+            case "motorcycle": text = "摩托车"
+            case "boat": text = "船只"
+            case "aircraft": text = "飞机"
+            case "parachute": text = "跳伞"
+            case "car", "vehicle": text = "车辆"
+            default: return nil
+            }
         }
-        if let direction, !direction.isEmpty { text += " · \(direction)" }
-        return text.isEmpty ? nil : text
+        if let direction { text += " · \(direction)" }
+        return text
+    }
+
+    private static func attributeLabel(_ key: String) -> String {
+        switch key {
+        case "height": return "身高"
+        case "build": return "体型"
+        case "hair": return "发型"
+        case "eyewear": return "眼镜"
+        case "face_covering": return "面罩"
+        case "affiliation": return "所属"
+        default: return ""
+        }
     }
 
     private static func visualLabel(_ state: String) -> String? {

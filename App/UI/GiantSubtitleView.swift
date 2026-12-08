@@ -37,6 +37,46 @@ struct GiantSubtitleView: View {
         }
         .padding(.horizontal, horizontalMargin)
         .padding(.bottom, 14)
+        .overlay(alignment: .topTrailing) {
+            if !model.hudRows.isEmpty, size.width >= 700 {
+                hudCard
+                    .padding(.top, barSize * 4.4)
+                    .padding(.trailing, 4)
+                    .transition(.opacity)
+            }
+        }
+        .animation(.easeInOut(duration: 0.3), value: model.hudRows.count)
+    }
+
+    /// 右侧详细警情卡（仅 iPad 宽屏）
+    private var hudCard: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            HStack(spacing: 6) {
+                Circle().fill(amber).frame(width: 6, height: 6)
+                Text("警情")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(amber)
+            }
+            ForEach(model.hudRows.prefix(6)) { row in
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(row.key)
+                        .font(.system(size: 11))
+                        .foregroundStyle(.white.opacity(0.35))
+                    Text(row.value)
+                        .font(.system(size: 15))
+                        .foregroundStyle(.white.opacity(0.92))
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+        .padding(13)
+        .frame(width: 232, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: 14)
+                .fill(Color.black.opacity(0.55))
+                .overlay(RoundedRectangle(cornerRadius: 14).stroke(.white.opacity(0.12), lineWidth: 1))
+        )
     }
 
     /// 「上下位置」滑杆：限制在画面中部，避免撞到顶部通栏或底部警用列表
@@ -69,6 +109,18 @@ struct GiantSubtitleView: View {
             }
 
             mainLine
+
+            if model.isMusicTrack {
+                GeometryReader { geo in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(.white.opacity(0.10)).frame(height: 3)
+                        Capsule().fill(.white.opacity(0.45))
+                            .frame(width: max(0, geo.size.width * model.mainProgress), height: 3)
+                    }
+                }
+                .frame(height: 3)
+                .padding(.top, 8)
+            }
 
             if model.settings.language != .zh, let src = model.activeCue?.src, !src.isEmpty {
                 Text(src)
