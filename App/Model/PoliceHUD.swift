@@ -40,7 +40,7 @@ struct PoliceHUDState {
                 }
             case "deployment":
                 if let unit = Self.str(values["unit"]) {
-                    let stage = Self.str(values["stage"]).map(Self.stageLabel) ?? ""
+                    let stage = Self.str(values["stage"]).flatMap(Self.stageLabel) ?? ""
                     Self.appendUnique(stage.isEmpty ? unit : "\(unit) \(stage)", to: &units, cap: 2)
                 }
             case "search":
