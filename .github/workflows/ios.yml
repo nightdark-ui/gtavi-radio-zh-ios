@@ -33,7 +33,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: Resources/packs
-          key: gta6-packs-base-v1
+          key: gta6-packs-base-v2
 
       - name: Install XcodeGen
         run: brew install xcodegen

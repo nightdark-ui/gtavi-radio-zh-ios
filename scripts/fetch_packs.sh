@@ -25,12 +25,18 @@ ls -lh "$TMP/base_packs.zip"
 echo "[fetch_packs] extracting ..."
 unzip -q "$TMP/base_packs.zip" -d "$TMP/x"
 
-SRC="$(find "$TMP/x" -type d -name packs | head -n 1)"
-if [ -z "$SRC" ]; then
-  echo "[fetch_packs] ERROR: no 'packs' directory inside zip" >&2
-  find "$TMP/x" -maxdepth 3 -type d >&2
+# 上游包的层级不完全确定（packs/、apk_assets/packs/ 或直接平铺），
+# 用「找到 radio 目录 → 取它的父目录」来定位，避免硬编码。
+RADIO_DIR="$(find "$TMP/x" -type d -name radio | head -n 1)"
+if [ -z "$RADIO_DIR" ]; then
+  echo "[fetch_packs] ERROR: cannot locate a 'radio' folder inside the zip" >&2
+  echo "[fetch_packs] zip top-level layout:" >&2
+  find "$TMP/x" -maxdepth 4 -type d | head -n 40 >&2
   exit 1
 fi
+SRC="$(dirname "$RADIO_DIR")"
+echo "[fetch_packs] source root: $SRC"
+ls -1 "$SRC" >&2
 
 for id in radio music npc; do
   if [ ! -d "$SRC/$id" ]; then
