@@ -174,3 +174,10 @@ enum SettingsStore {
         UserDefaults.standard.set(data, forKey: keyV2)
     }
 }
+
+extension Settings {
+    /// 给设置页显示的一句话摘要
+    var tuningSummary: String {
+        "\(presetName) · \(effectiveMinVotes) 票 · 余量 \(String(format: "%.2f", effectiveMargin)) · \(Int(profile.intervalMs))ms"
+    }
+}
