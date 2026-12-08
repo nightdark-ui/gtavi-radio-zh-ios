@@ -50,6 +50,20 @@ jobs:
           cmake --build build-ios -j4 2>&1 | tail -5
           find build-ios -name "libopus.a" -exec ls -lh {} \;
 
+
+      - name: Build OpenSSL for iOS
+        continue-on-error: true
+        run: |
+          set -e
+          curl -fL -o /tmp/ossl.tar.gz https://github.com/openssl/openssl/releases/download/openssl-3.3.2/openssl-3.3.2.tar.gz
+          mkdir -p /tmp/ossl && tar -xzf /tmp/ossl.tar.gz -C /tmp/ossl --strip-components=1
+          cd /tmp/ossl
+          ./Configure ios64-cross no-shared no-tests no-apps \
+            --prefix=/tmp/openssl-ios -mios-version-min=17.0 2>&1 | tail -5
+          make -j4 >/tmp/ossl-make.log 2>&1 || { tail -30 /tmp/ossl-make.log; exit 1; }
+          make install_sw >/tmp/ossl-install.log 2>&1 || { tail -20 /tmp/ossl-install.log; exit 1; }
+          ls -lh /tmp/openssl-ios/lib/libssl.a /tmp/openssl-ios/lib/libcrypto.a
+
       - name: Configure chiaki for iOS
         continue-on-error: true
         run: |
@@ -66,6 +80,11 @@ jobs:
             -DCHIAKI_ENABLE_GUI=OFF \
             -DCHIAKI_ENABLE_TESTS=OFF \
             -DCHIAKI_ENABLE_STEAM_SHORTCUT=OFF \
+            -DOPENSSL_ROOT_DIR=/tmp/openssl-ios \
+            -DOPENSSL_CRYPTO_LIBRARY=/tmp/openssl-ios/lib/libcrypto.a \
+            -DOPENSSL_SSL_LIBRARY=/tmp/openssl-ios/lib/libssl.a \
+            -DOPENSSL_INCLUDE_DIR=/tmp/openssl-ios/include \
+            -Dopus_DIR=/tmp/opus/build-ios \
             2>&1 | grep -E "Error|error|Could NOT find|Found|disabled|enabled" | tail -60
 
       - name: Save diagnostics
