@@ -18,6 +18,7 @@ final class AudioCapture {
     private(set) var lastStartTime: TimeInterval = 0
     private(set) var inputName: String = "内置麦克风"
     private(set) var isWiredInput = false
+    private(set) var sessionDescription = ""
 
     var engineRunning: Bool { engine.isRunning }
 
@@ -35,9 +36,14 @@ final class AudioCapture {
     }
 
     func refreshInputInfo() {
-        let port = AVAudioSession.sharedInstance().currentRoute.inputs.first
+        let session = AVAudioSession.sharedInstance()
+        let port = session.currentRoute.inputs.first
         inputName = port?.portName ?? "内置麦克风"
         isWiredInput = port.map { Self.wiredPorts.contains($0.portType) } ?? false
+        sessionDescription = String(format: "%.0fHz %.0fms %@",
+                                    session.sampleRate,
+                                    session.ioBufferDuration * 1000,
+                                    session.mode.rawValue)
     }
 
     // MARK: - 会话
@@ -46,10 +52,11 @@ final class AudioCapture {
     @discardableResult
     func activateSession() throws -> Double {
         let session = AVAudioSession.sharedInstance()
-        // .record + .default：最不加料的模式，避免系统 AGC/降噪吃掉音乐
-        try session.setCategory(.record, mode: .default, options: [])
+        // .record + .measurement：iOS 认为这是测量用途，会关掉 AGC / 降噪 / 均衡，
+        // 尽量把原始波形交给指纹引擎（.default 模式会偷偷处理，导致指纹失真）
+        try session.setCategory(.record, mode: .measurement, options: [])
         try? session.setPreferredSampleRate(48_000)
-        try? session.setPreferredIOBufferDuration(0.02)
+        try? session.setPreferredIOBufferDuration(0.01)
         try? session.setPreferredInputNumberOfChannels(1)
         try session.setActive(true, options: [])
         preferWiredInput()
