@@ -80,7 +80,7 @@ jobs:
           /usr/bin/python3 -V || true
           /usr/bin/python3 -m venv /tmp/pbvenv
           /tmp/pbvenv/bin/pip install --quiet --upgrade pip >/dev/null 2>&1 || true
-          /tmp/pbvenv/bin/pip install --quiet "protobuf>=5,<7"
+          /tmp/pbvenv/bin/pip install --quiet "protobuf>=6" grpcio-tools
           /tmp/pbvenv/bin/python -c "import google.protobuf as p; print('protobuf', p.__version__)"
           protoc --version || true
 
@@ -120,6 +120,7 @@ jobs:
       - name: Pre-generate nanopb
         continue-on-error: true
         run: |
+          export PATH=/tmp/pbvenv/bin:$PATH
           cd vendor/chiaki-ng/build-ios
           mkdir -p lib/protobuf
           protoc -o lib/protobuf/takion.pb ../lib/protobuf/takion.proto -I../lib/protobuf && echo "pb OK"
@@ -130,6 +131,7 @@ jobs:
         continue-on-error: true
         run: |
           cd vendor/chiaki-ng
+          export PATH=/tmp/pbvenv/bin:$PATH
           set +e
           cmake --build build-ios --target chiaki-lib -j4 >/tmp/chiaki-build.log 2>&1
           rc=$?
