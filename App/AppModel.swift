@@ -86,7 +86,7 @@ final class AppModel: ObservableObject {
     @Published var policeStatus = "未安装"
     @Published var policeHits = 0
     @Published var inputName = "内置麦克风"
-    var inputDescription: String { capture?.sessionDescription ?? "" }
+    var inputDescription: String { capture.sessionDescription }
 
     // 多区域显示（E1）
     @Published var npcCue: Cue?
