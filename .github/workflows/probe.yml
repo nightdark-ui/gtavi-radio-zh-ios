@@ -1,0 +1,20 @@
+name: Runner Probe
+
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [macos-26, macos-15-intel, macos-13, macos-15]
+    runs-on: ${{ matrix.image }}
+    timeout-minutes: 10
+    steps:
+      - name: Who am I
+        run: |
+          uname -a
+          sw_vers
+          xcodebuild -version
+          echo "IMAGE=${{ matrix.image }}"
