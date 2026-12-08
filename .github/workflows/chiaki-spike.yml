@@ -58,7 +58,9 @@ jobs:
           curl -fL -o /tmp/ossl.tar.gz https://github.com/openssl/openssl/releases/download/openssl-3.3.2/openssl-3.3.2.tar.gz
           mkdir -p /tmp/ossl && tar -xzf /tmp/ossl.tar.gz -C /tmp/ossl --strip-components=1
           cd /tmp/ossl
-          ./Configure ios64-cross no-shared no-tests no-apps \
+          export CROSS_TOP="$(xcode-select -p)/Platforms/iPhoneOS.platform/Developer"
+          export CROSS_SDK=iPhoneOS.sdk
+          ./Configure ios64-cross no-shared no-tests no-apps no-async \
             --prefix=/tmp/openssl-ios -mios-version-min=17.0 2>&1 | tail -5
           make -j4 >/tmp/ossl-make.log 2>&1 || { tail -30 /tmp/ossl-make.log; exit 1; }
           make install_sw >/tmp/ossl-install.log 2>&1 || { tail -20 /tmp/ossl-install.log; exit 1; }
@@ -84,7 +86,10 @@ jobs:
             -DOPENSSL_CRYPTO_LIBRARY=/tmp/openssl-ios/lib/libcrypto.a \
             -DOPENSSL_SSL_LIBRARY=/tmp/openssl-ios/lib/libssl.a \
             -DOPENSSL_INCLUDE_DIR=/tmp/openssl-ios/include \
-            -Dopus_DIR=/tmp/opus/build-ios \
+            -DOpus_INCLUDE_DIRS=/tmp/opus/include \
+            -DOpus_LIBRARIES=/tmp/opus/build-ios/libopus.a \
+            -DCMAKE_PREFIX_PATH="/tmp/openssl-ios;/tmp/opus" \
+            -DCMAKE_FIND_ROOT_PATH_MODE_PACKAGE=ONLY \
             2>&1 | grep -E "Error|error|Could NOT find|Found|disabled|enabled" | tail -60
 
       - name: Save diagnostics
