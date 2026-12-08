@@ -56,7 +56,7 @@ struct Settings: Codable, Equatable {
     /// 全局字号倍率 0.8–1.4（相对布局基准字号）
     var fontScale: Double = 1.0
     /// 警用播报保留秒数（最后一条过期后淡出）
-    var policeRetentionSec: Double = 10
+    var policeRetentionSec: Double = 15
 
     var micGain: Double = 3.5
     var silenceDb: Double = -78

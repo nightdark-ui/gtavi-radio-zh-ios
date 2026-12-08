@@ -18,7 +18,7 @@ struct GiantSubtitleView: View {
     private var mainSize: CGFloat { min(max(width * 0.108, 44), 132) * scale }
     private var npcSize: CGFloat { min(max(width * 0.045, 20), 54) * scale }
     private var subSize: CGFloat { min(max(width * 0.031, 14), 38) * scale }
-    private var policeSize: CGFloat { min(max(width * 0.018, 12), 22) * scale }
+    private var policeSize: CGFloat { min(max(width * 0.021, 14), 26) * scale }
     private var barSize: CGFloat { min(max(width * 0.016, 13), 20) * scale }
     private var horizontalMargin: CGFloat { max(18, size.width * 0.023) }
     private let amber = Color(red: 0.886, green: 0.612, blue: 0.157)
@@ -254,10 +254,10 @@ struct GiantSubtitleView: View {
 
     /// 新的最亮，旧的依次变暗；接近过期时整体淡出
     private func opacity(for line: PoliceLine, index: Int) -> Double {
-        let base = [1.0, 0.72, 0.5][min(index, 2)]
+        let base = [1.0, 0.80, 0.64, 0.50][min(index, 3)]
         let remaining = max(3, model.settings.policeRetentionSec) - line.age
         if remaining <= 0 { return 0 }
-        return base * min(1.0, remaining / 2.0)
+        return base * min(1.0, remaining / 1.5)
     }
 
     private func displayText(_ cue: Cue) -> String {

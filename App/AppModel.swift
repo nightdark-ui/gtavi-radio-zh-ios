@@ -485,7 +485,7 @@ final class AppModel: ObservableObject {
                               src: cue.src,
                               at: ProcessInfo.processInfo.systemUptime)
         policeLines.insert(line, at: 0)
-        if policeLines.count > 3 { policeLines.removeLast(policeLines.count - 3) }
+        if policeLines.count > 4 { policeLines.removeLast(policeLines.count - 4) }
 
         // 查警情效果包 → 更新顶部通栏
         if let effects = hudStore?.effects(for: cue.src) {
@@ -500,7 +500,7 @@ final class AppModel: ObservableObject {
         guard !policeLines.isEmpty else { return }
         let now = ProcessInfo.processInfo.systemUptime
         let keep = max(3, settings.policeRetentionSec)
-        let filtered = policeLines.filter { now - $0.at <= keep + 3.0 }
+        let filtered = policeLines.filter { now - $0.at <= keep + 2.0 }
         if filtered.count != policeLines.count { policeLines = filtered }
     }
 
