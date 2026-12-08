@@ -122,7 +122,7 @@ struct GiantSubtitleView: View {
                 .padding(.top, 8)
             }
 
-            if model.settings.language != .zh, let src = model.activeCue?.src, !src.isEmpty {
+            if model.settings.language != .zh, let src = model.displaySource {
                 Text(src)
                     .font(.system(size: subSize * 0.95, weight: .regular))
                     .foregroundStyle(.white.opacity(0.55))
@@ -205,7 +205,7 @@ struct GiantSubtitleView: View {
     private var mainLine: some View {
         Text(mainText)
             .font(.system(size: mainSize, weight: .bold))
-            .foregroundStyle(model.activeCue == nil ? .white.opacity(0.42) : .white)
+            .foregroundStyle(model.displayCue == nil ? .white.opacity(0.42) : .white)
             .multilineTextAlignment(.center)
             .lineLimit(1)
             .minimumScaleFactor(0.40)
@@ -215,8 +215,10 @@ struct GiantSubtitleView: View {
     }
 
     private var mainText: String {
-        if let cue = model.activeCue, !cue.zh.isEmpty { return cue.zh }
-        if model.settings.language == .src, let cue = model.activeCue, !cue.src.isEmpty { return cue.src }
+        if let cue = model.displayCue {
+            if !cue.zh.isEmpty { return cue.zh }
+            if !cue.src.isEmpty { return cue.src }
+        }
         return model.statusText
     }
 

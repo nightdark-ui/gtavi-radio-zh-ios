@@ -736,6 +736,18 @@ final class AppModel: ObservableObject {
         return cues[activeIndex]
     }
 
+    /// 屏幕上实际要显示的那一句：锁定状态下即使还没到第一句，也显示最近一句，避免常驻“监听中”
+    var displayCue: Cue? {
+        if let cue = activeCue { return cue }
+        if phase == .locked, !cues.isEmpty { return cues[0] }
+        return nil
+    }
+
+    var displaySource: String? {
+        guard let src = displayCue?.src, !src.isEmpty else { return nil }
+        return src
+    }
+
     static func cueAt(_ cues: [Cue], pos: Double) -> Cue? {        let idx = activeCueIndex(cues, pos: pos)
         guard idx >= 0 else { return nil }
         let cue = cues[idx]

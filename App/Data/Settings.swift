@@ -148,30 +148,29 @@ struct Settings: Codable, Equatable {
 }
 
 enum SettingsStore {
-    private static let key = "gtavi.settings.v1"
+    private static let keyV2 = "gtavi.settings.v2"
+    private static let keyV1 = "gtavi.settings.v1"
 
     static func load() -> Settings {
-        guard let data = UserDefaults.standard.data(forKey: key),
-              var decoded = try? JSONDecoder().decode(Settings.self, from: data) else {
-            return Settings()
+        let defaults = UserDefaults.standard
+        if let data = defaults.data(forKey: keyV2),
+           let current = try? JSONDecoder().decode(Settings.self, from: data) {
+            return current
         }
-        // 老版本只有 3 档（0 极限/1 均衡/2 省电），映射到新的 5 档
-        if decoded.sensitivity == 0 { decoded.sensitivity = 0 }
-        if decoded.sensitivity == 2 { decoded.sensitivity = 3 }
-        if decoded.micGain == 2.5 { decoded.micGain = 3.5 }
-        if decoded.silenceDb == -70 { decoded.silenceDb = -78 }
-        return decoded
+        // 从 v1 一次性迁移（只在没有 v2 时执行，避免每次启动都改用户设置）
+        if let data = defaults.data(forKey: keyV1),
+           var migrated = try? JSONDecoder().decode(Settings.self, from: data) {
+            if migrated.sensitivity == 2 { migrated.sensitivity = 3 }
+            if migrated.micGain == 2.5 { migrated.micGain = 3.5 }
+            if migrated.silenceDb == -70 { migrated.silenceDb = -78 }
+            save(migrated)
+            return migrated
+        }
+        return Settings()
     }
 
     static func save(_ settings: Settings) {
         guard let data = try? JSONEncoder().encode(settings) else { return }
-        UserDefaults.standard.set(data, forKey: key)
-    }
-}
-
-extension Settings {
-    /// 给设置页显示的一句话摘要
-    var tuningSummary: String {
-        "\(presetName) · \(effectiveMinVotes) 票 · 余量 \(String(format: "%.2f", effectiveMargin)) · \(Int(profile.intervalMs))ms"
+        UserDefaults.standard.set(data, forKey: keyV2)
     }
 }
