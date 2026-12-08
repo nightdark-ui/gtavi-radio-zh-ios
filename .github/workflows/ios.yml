@@ -64,6 +64,13 @@ jobs:
           echo "version=$V" >> "$GITHUB_OUTPUT"
           echo "building version $V"
 
+      - name: Extract chiaki libs
+        run: |
+          if [ -f vendor/chiaki/chiaki-ios-static.tar.gz ]; then
+            tar -xzf vendor/chiaki/chiaki-ios-static.tar.gz -C vendor/chiaki
+            ls -lh vendor/chiaki/lib | head
+          fi
+
       - name: Generate Xcode project
         run: xcodegen generate
 

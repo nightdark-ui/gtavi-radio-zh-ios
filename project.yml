@@ -45,9 +45,24 @@ targets:
         HEADER_SEARCH_PATHS:
           - "$(SRCROOT)/engine"
           - "$(SRCROOT)/engine/vendor"
+          - "$(SRCROOT)/vendor/chiaki/include"
+          - "$(SRCROOT)/vendor/chiaki/include/protobuf"
         OTHER_LDFLAGS:
           - "-lz"
           - "-lsqlite3"
+          - "-L$(SRCROOT)/vendor/chiaki/lib"
+          - "-lchiaki"
+          - "-lcurl"
+          - "-ljson-c"
+          - "-levent"
+          - "-lminiupnpc"
+          - "-lopus"
+          - "-lssl"
+          - "-lcrypto"
+        CLANG_CXX_LANGUAGE_STANDARD: "c++20"
+        CLANG_CXX_LIBRARY: "libc++"
+        LIBRARY_SEARCH_PATHS:
+          - "$(SRCROOT)/vendor/chiaki/lib"
         CODE_SIGN_STYLE: Automatic
         DEVELOPMENT_TEAM: ""
       configs:
