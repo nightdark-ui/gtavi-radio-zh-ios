@@ -1,0 +1,65 @@
+name: Chiaki Spike (P4)
+
+# 目的：探测 chiaki-ng 的 C 库能否交叉编译到 iOS（音频-only 子集）
+# 只产出日志和诊断，不影响 App 的正式构建。
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/chiaki-spike.yml"
+      - "scripts/fetch_chiaki.sh"
+
+jobs:
+  probe:
+    runs-on: macos-15-intel
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          cmake --version
+          clang --version
+
+      - name: Fetch chiaki-ng
+        run: bash scripts/fetch_chiaki.sh
+
+      - name: Inventory dependencies
+        run: |
+          cd vendor/chiaki-ng
+          echo "=== top ==="; ls
+          echo "=== third-party / submodules ==="; cat .gitmodules || true
+          echo "=== includes used by lib ==="
+          grep -rhoE '#include <(openssl|mbedtls|libav|opus|nanopb|jerasure|miniupnpc|speex|curl)[^>]*>' lib/ | sort -u | head -50 || true
+
+      - name: Configure for iOS (best effort)
+        continue-on-error: true
+        run: |
+          cd vendor/chiaki-ng
+          cmake -B build-ios -S . \
+            -DCMAKE_SYSTEM_NAME=iOS \
+            -DCMAKE_OSX_SYSROOT=iphoneos \
+            -DCMAKE_OSX_ARCHITECTURES=arm64 \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=17.0 \
+            -DCHIAKI_ENABLE_FFMPEG=OFF \
+            -DCHIAKI_ENABLE_SDL=OFF \
+            -DCHIAKI_ENABLE_QT=OFF \
+            -DCHIAKI_ENABLE_CLI=OFF \
+            -DCHIAKI_ENABLE_GUI=OFF \
+            -DCHIAKI_ENABLE_TESTS=OFF \
+            2>&1 | tail -60
+
+      - name: Try build target chiaki
+        continue-on-error: true
+        run: |
+          cd vendor/chiaki-ng
+          cmake --build build-ios --target chiaki -j4 2>&1 | tail -80
+
+      - name: Report artifacts
+        if: always()
+        run: |
+          cd vendor/chiaki-ng
+          find build-ios -name "*.a" -o -name "*.framework" 2>/dev/null | head -20 || true
+          ls -la build-ios 2>/dev/null | head -20 || true
