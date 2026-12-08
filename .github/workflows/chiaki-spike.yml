@@ -91,6 +91,7 @@ jobs:
             -DCHIAKI_ENABLE_GUI=OFF \
             -DCHIAKI_ENABLE_TESTS=OFF \
             -DCHIAKI_ENABLE_STEAM_SHORTCUT=OFF \
+            -DCHIAKI_ENABLE_STEAMDECK_NATIVE=OFF \
             -DOPENSSL_ROOT_DIR=/tmp/openssl-ios \
             -DOPENSSL_CRYPTO_LIBRARY=/tmp/openssl-ios/lib/libcrypto.a \
             -DOPENSSL_SSL_LIBRARY=/tmp/openssl-ios/lib/libssl.a \
