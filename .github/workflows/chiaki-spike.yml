@@ -109,7 +109,16 @@ jobs:
         continue-on-error: true
         run: |
           cd vendor/chiaki-ng
-          cmake --build build-ios --target chiaki-lib -j4 2>&1 | tail -60
+          set +e
+          cmake --build build-ios --target chiaki-lib -j4 >/tmp/chiaki-build.log 2>&1
+          rc=$?
+          echo "build rc=$rc"
+          echo "=== errors ==="
+          grep -nE "error:|Error [0-9]|fatal error" /tmp/chiaki-build.log | head -40 || true
+          echo "=== tail ==="
+          tail -20 /tmp/chiaki-build.log
+          cp -f /tmp/chiaki-build.log ../diag/ 2>/dev/null || cp -f /tmp/chiaki-build.log diag/ 2>/dev/null || true
+          exit 0
 
       - name: Save diagnostics
         if: always()
