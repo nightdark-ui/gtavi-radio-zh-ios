@@ -62,6 +62,10 @@ struct DebugView: View {
                 metric("会话重建", "\(model.sessionBuilds) 次")
                 metric("tap 重启", "\(model.tapRestarts) 次")
             }
+            GridRow {
+                metric("警用库", model.policeStatus)
+                metric("输入", "\(model.effChannels)/\(model.physChannels) ch")
+            }
         }
         .font(.system(size: 13))
     }

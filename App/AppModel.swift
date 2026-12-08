@@ -71,6 +71,7 @@ final class AppModel: ObservableObject {
     @Published var isRunning = false
     @Published var sessionBuilds = 0
     @Published var tapRestarts = 0
+    @Published var policeStatus = "未安装"
 
     // 警用扩展包
     @Published var policeInstalled = false
@@ -183,6 +184,7 @@ final class AppModel: ObservableObject {
         }
         sessionBuilds += 1
         applySettings()
+        refreshPoliceEngineStatus()
 
         capture.onFrames = { [weak self] ptr, frames in
             self?.core.push(ptr, frames: frames)
@@ -479,6 +481,11 @@ final class AppModel: ObservableObject {
             policeTracks = 0
             policeCues = 0
         }
+        refreshPoliceEngineStatus()
+    }
+
+    private func refreshPoliceEngineStatus() {
+        policeStatus = core.policeStatusText
     }
 
     func importPolice(from url: URL) {

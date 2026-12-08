@@ -73,11 +73,22 @@ final class EngineCore {
     private var policeDurations: [Double] = []
     private var policeEnabled = false
     private(set) var policeLibIndex: Int = -1
+    private(set) var policeAttachError: String?
 
     private(set) var sampleRate: Double = 0
     private(set) var channels: Int32 = 1
 
     var hasPolice: Bool { policeSpec != nil }
+
+    /// 给 UI 看的一句话状态
+    var policeStatusText: String {
+        guard policeSpec != nil else { return "未安装（未导入 police_pack.zip）" }
+        if let error = policeAttachError, !error.isEmpty {
+            return "已导入但挂载失败：\(error)"
+        }
+        let tracks = max(0, policeDurations.count - 1)
+        return "已挂载 · \(tracks) 轨"
+    }
 
     // MARK: - 资源包
 
@@ -202,6 +213,7 @@ final class EngineCore {
     }
 
     private func attachPoliceIfNeeded(to s: OpaquePointer) {
+        policeAttachError = nil
         guard let police = policeSpec, policeLibIndex >= 0 else { return }
         let fpPath = police.dir.appendingPathComponent("fp_index.bin").path
         let packDir = police.dir.path
@@ -214,7 +226,11 @@ final class EngineCore {
                 }
             }
         }
-        NSLog("[gs] attach police -> %d %@", ok, String(cString: perr))
+        let message = String(cString: perr)
+        if ok == 0 {
+            policeAttachError = message.isEmpty ? "attach_police 返回失败（无错误信息）" : message
+        }
+        NSLog("[gs] attach police -> %d %@", ok, message)
         gs_session_set_police_enabled(s, policeEnabled ? 1 : 0)
     }
 

@@ -183,6 +183,9 @@ struct SettingsView: View {
                         .foregroundStyle(.secondary)
                 }
                 Toggle("启用警用电台", isOn: policeBinding)
+                Text("引擎状态：\(model.policeStatus)")
+                    .font(.caption)
+                    .foregroundStyle(model.policeStatus.hasPrefix("已挂载") ? .green : .orange)
                 Button(role: .destructive) {
                     model.removePolicePack()
                 } label: {
@@ -234,6 +237,13 @@ struct SettingsView: View {
                     Text("\(Int(model.matchMs))ms")
                         .foregroundStyle(.secondary)
                 }
+            }
+            HStack {
+                Text("警用库")
+                Spacer()
+                Text(model.policeStatus)
+                    .font(.caption)
+                    .foregroundStyle(model.policeStatus.hasPrefix("已挂载") ? .green : .secondary)
             }
         }
     }
