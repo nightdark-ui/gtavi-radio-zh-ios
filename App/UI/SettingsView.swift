@@ -328,7 +328,7 @@ struct SettingsView: View {
             HStack {
                 Text("串流（P4）")
                 Spacer()
-                Text(ChiakiStreamingClient.isLinked ? "已接入" : "开发中 · 依赖编译阶段")
+                Text(ChiakiStreamingClient.isLinked ? "库已链接" : "未链接")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

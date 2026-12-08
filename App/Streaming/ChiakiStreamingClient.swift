@@ -31,7 +31,7 @@ final class ChiakiStreamingClient: StreamingAudioSource {
     private(set) var phase: StreamingPhase = .unavailable
 
     /// 依赖链是否已经编进 App（P4 阶段推进时会变成 true）
-    static var isLinked: Bool { false }
+    static var isLinked: Bool { gs_chiaki_linked() == 1 }
 
     func start() { phase = .unavailable }
     func stop() { phase = .unavailable }
