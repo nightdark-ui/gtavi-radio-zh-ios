@@ -11,11 +11,16 @@ struct GiantSubtitleView: View {
     let size: CGSize
 
     private var scale: CGFloat { min(max(CGFloat(model.settings.fontScale), 0.8), 1.4) }
-    private var mainSize: CGFloat { 132 * scale }
-    private var subSize: CGFloat { 38 * scale }
-    private var npcSize: CGFloat { 54 * scale }
-    private var policeSize: CGFloat { 22 * scale }
-    private var horizontalMargin: CGFloat { 28 }
+
+    // 字号按屏幕宽度比例换算：iPad 11"（1210pt）保持 132 / 54 / 38 / 22，
+    // iPhone 横屏（844pt）自动缩到约 91 / 38 / 26 / 15，竖屏再按比例缩。
+    private var width: CGFloat { size.width }
+    private var mainSize: CGFloat { min(max(width * 0.108, 44), 132) * scale }
+    private var npcSize: CGFloat { min(max(width * 0.045, 20), 54) * scale }
+    private var subSize: CGFloat { min(max(width * 0.031, 14), 38) * scale }
+    private var policeSize: CGFloat { min(max(width * 0.018, 12), 22) * scale }
+    private var barSize: CGFloat { min(max(width * 0.016, 13), 20) * scale }
+    private var horizontalMargin: CGFloat { max(18, size.width * 0.023) }
     private let amber = Color(red: 0.886, green: 0.612, blue: 0.157)
 
     var body: some View {
@@ -83,18 +88,18 @@ struct GiantSubtitleView: View {
 
                 if !model.hudLine1.isEmpty {
                     Text(model.hudLine1)
-                        .font(.system(size: 21, weight: .semibold))
+                        .font(.system(size: barSize * 1.05, weight: .semibold))
                         .foregroundStyle(amber)
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                 } else {
                     Text(model.station.isEmpty ? model.phase.label : model.station)
-                        .font(.system(size: 20, weight: .semibold))
+                        .font(.system(size: barSize, weight: .semibold))
                         .foregroundStyle(.white.opacity(0.86))
                         .lineLimit(1)
                     if !model.trackTitle.isEmpty, model.trackTitle != model.station {
                         Text(model.trackTitle)
-                            .font(.system(size: 16))
+                            .font(.system(size: barSize * 0.8))
                             .foregroundStyle(.white.opacity(0.42))
                             .lineLimit(1)
                     }
@@ -104,21 +109,21 @@ struct GiantSubtitleView: View {
 
                 if model.votes > 0 {
                     Text("\(model.votes) 票")
-                        .font(.system(size: 14, design: .monospaced))
+                        .font(.system(size: barSize * 0.72, design: .monospaced))
                         .foregroundStyle(.white.opacity(0.32))
                 }
                 Text("\(Int(model.matchMs))ms")
-                    .font(.system(size: 14, design: .monospaced))
+                    .font(.system(size: barSize * 0.72, design: .monospaced))
                     .foregroundStyle(.white.opacity(0.32))
             }
 
             if !model.hudLine2.isEmpty {
                 Text(model.hudLine2)
-                    .font(.system(size: 17, weight: .regular))
+                    .font(.system(size: barSize * 0.86, weight: .regular))
                     .foregroundStyle(.white.opacity(0.66))
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
-                    .padding(.leading, 19)
+                    .padding(.leading, barSize * 0.95)
             }
         }
         .padding(.top, 16)
@@ -151,7 +156,7 @@ struct GiantSubtitleView: View {
     // MARK: - 警用列表
 
     private var policeList: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: policeSize * 0.5) {
             ForEach(Array(model.policeLines.enumerated()), id: \.element.id) { index, line in
                 HStack(spacing: 12) {
                     RoundedRectangle(cornerRadius: 2)

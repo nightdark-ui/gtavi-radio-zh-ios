@@ -23,8 +23,7 @@ struct RootView: View {
             .contentShape(Rectangle())
             .simultaneousGesture(TapGesture().onEnded { touch() })
         }
-        .ignoresSafeArea()
-        .background(Color.black)
+        .background(Color.black.ignoresSafeArea())
         .task(id: hudTick) {
             hudVisible = true
             try? await Task.sleep(nanoseconds: 3_500_000_000)
