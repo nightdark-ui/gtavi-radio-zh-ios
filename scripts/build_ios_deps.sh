@@ -66,13 +66,14 @@ build_libevent() {
   curl -fsSL -o /tmp/ev.tgz https://github.com/libevent/libevent/releases/download/release-2.1.12-stable/libevent-2.1.12-stable.tar.gz || return 1
   tar -xzf /tmp/ev.tgz -C /tmp/ev-src --strip-components=1
   cd /tmp/ev-src
-  cmake -B b -S . "${PLATFORM_FLAGS[@]}" -DEVENT__BUILD_SHARED_LIBRARIES=OFF \
-    -DEVENT__DISABLE_OPENSSL=ON -DEVENT__DISABLE_TESTS=ON -DEVENT__DISABLE_SAMPLES=ON \
-    >/tmp/ev-cfg.log 2>&1 || { tail -20 /tmp/ev-cfg.log; return 1; }
-  cmake --build b -j4 >/tmp/ev-build.log 2>&1 || { tail -30 /tmp/ev-build.log; return 1; }
-  cmake --install b >/tmp/ev-install.log 2>&1 || { tail -20 /tmp/ev-install.log; return 1; }
-  pc=$(find "$PREFIX" -name "libevent.pc" | head -1)
-  [ -n "$pc" ] && cp "$pc" "$PREFIX/lib/pkgconfig/libevent.pc"
+  SDK="$(xcrun --sdk iphoneos --show-sdk-path)"
+  FLAGS="-arch arm64 -isysroot $SDK -mios-version-min=17.0"
+  ./configure --host=arm64-apple-darwin --enable-static --disable-shared \
+    --disable-openssl --disable-libevent-regress --disable-samples \
+    CFLAGS="$FLAGS" LDFLAGS="$FLAGS" --prefix="$PREFIX" >/tmp/ev-cfg.log 2>&1 \
+    || { tail -20 /tmp/ev-cfg.log; return 1; }
+  make -j4 >/tmp/ev-build.log 2>&1 || { tail -30 /tmp/ev-build.log; return 1; }
+  make install >/tmp/ev-install.log 2>&1 || { tail -20 /tmp/ev-install.log; return 1; }
   ls -lh "$PREFIX/lib/libevent.a"
 }
 

@@ -164,6 +164,8 @@ jobs:
           mkdir -p dist/lib dist/include
           find vendor/chiaki-ng/build-ios -name "libchiaki.a" -exec cp {} dist/lib/ \; 2>/dev/null || true
           cp -f /tmp/ios-deps/lib/*.a dist/lib/ 2>/dev/null || true
+          find vendor/chiaki-ng/build-ios/third-party -name "libjerasure.a" -exec cp {} dist/lib/ \; 2>/dev/null || true
+          find vendor/chiaki-ng/build-ios/third-party -name "libgf_complete.a" -exec cp {} dist/lib/ \; 2>/dev/null || true
           cp -f /tmp/opus-install/lib/libopus.a dist/lib/ 2>/dev/null || true
           cp -f /tmp/openssl-ios/lib/*.a dist/lib/ 2>/dev/null || true
           cp -R vendor/chiaki-ng/lib/include/* dist/include/ 2>/dev/null || true
