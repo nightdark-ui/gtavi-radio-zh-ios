@@ -1,4 +1,4 @@
-name: iOS Build
+﻿name: iOS Build
 
 on:
   push:
@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       fetch_packs:
-        description: "下载并内置基础资源包（约 141 MiB，首次/资源更新时勾选）"
+        description: "涓嬭浇骞跺唴缃熀纭€璧勬簮鍖咃紙绾?141 MiB锛岄娆?璧勬簮鏇存柊鏃跺嬀閫夛級"
         type: boolean
         default: true
 
@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: write   # 需要写权限才能发布 Release
+  contents: write   # 闇€瑕佸啓鏉冮檺鎵嶈兘鍙戝竷 Release
 
 jobs:
   build:
@@ -92,21 +92,17 @@ jobs:
         with:
           name: GTA6RadioSubs-unsigned-ipa
           path: GTA6RadioSubs-unsigned.ipa
-          retention-days: 7
+          retention-days: 1
 
-      # 把同一份 IPA 挂到 Release 上：不用登录 Actions 页面、没有 7 天过期、链接固定
-      - name: Publish IPA to Releases
+      # 鎶婂悓涓€浠?IPA 鎸傚埌 Release 涓婏細涓嶇敤鐧诲綍 Actions 椤甸潰銆佹病鏈?7 澶╄繃鏈熴€侀摼鎺ュ浐瀹?      - name: Publish IPA to Releases
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest-ipa
-          name: 最新构建 · 未签名 IPA
+          name: 鏈€鏂版瀯寤?路 鏈鍚?IPA
           make_latest: true
           body: |
-            由 GitHub Actions 自动构建（commit `${{ github.sha }}`）。
-
-            下载 `GTA6RadioSubs-unsigned.ipa`，用 Sideloadly / AltStore 用自己的 Apple ID 签名后安装。
-            内置 radio / music / npc 三个基础库；警用电台请在 App 设置里导入 `police_pack.zip`。
-          files: GTA6RadioSubs-unsigned.ipa
+            鐢?GitHub Actions 鑷姩鏋勫缓锛坈ommit `${{ github.sha }}`锛夈€?
+            涓嬭浇 `GTA6RadioSubs-unsigned.ipa`锛岀敤 Sideloadly / AltStore 鐢ㄨ嚜宸辩殑 Apple ID 绛惧悕鍚庡畨瑁呫€?            鍐呯疆 radio / music / npc 涓変釜鍩虹搴擄紱璀︾敤鐢靛彴璇峰湪 App 璁剧疆閲屽鍏?`police_pack.zip`銆?          files: GTA6RadioSubs-unsigned.ipa
 
       - name: Build log tail on failure
         if: failure()
