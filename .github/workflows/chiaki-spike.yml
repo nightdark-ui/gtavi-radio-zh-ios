@@ -156,9 +156,21 @@ jobs:
           cp -f /tmp/dep-logs/*.log diag/ 2>/dev/null || true
           { ls -lh /tmp/ios-deps/lib/*.a; cat /tmp/ios-deps/lib/pkgconfig/*.pc; } > diag/ios-deps.txt 2>&1 || true
 
+
+      - name: Collect libchiaki.a
+        if: always()
+        run: |
+          mkdir -p dist
+          find vendor/chiaki-ng/build-ios -name "libchiaki.a" -exec cp {} dist/ \; 2>/dev/null || true
+          cp -R vendor/chiaki-ng/lib/include dist/include 2>/dev/null || true
+          ls -lh dist 2>/dev/null || true
+          file dist/libchiaki.a 2>/dev/null || true
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: chiaki-spike-${{ github.run_number }}
-          path: diag
+          path: |
+            diag
+            dist
           retention-days: 3
