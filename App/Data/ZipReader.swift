@@ -17,6 +17,7 @@ enum ZipError: LocalizedError {
     case encrypted(String)
     case unsupportedMethod(UInt16, String)
     case corrupt(String)
+    case sizeMismatch(String, Int, Int)
 
     var errorDescription: String? {
         switch self {
@@ -25,6 +26,8 @@ enum ZipError: LocalizedError {
         case .encrypted(let name): return "压缩包条目被加密：\(name)"
         case .unsupportedMethod(let m, let name): return "不支持的压缩方式 \(m)：\(name)"
         case .corrupt(let name): return "压缩包损坏：\(name)"
+        case .sizeMismatch(let name, let expected, let actual):
+            return "\(name) 解压后大小不符（应为 \(expected)，实际 \(actual)）"
         }
     }
 }
@@ -127,28 +130,39 @@ final class ZipReader {
         defer { try? output.close() }
 
         try handle.seek(toOffset: dataOffset)
+        let written: Int
         switch entry.method {
         case 0:
-            try copyStored(entry, to: output)
+            written = try copyStored(entry, to: output)
         case 8:
-            try inflate(entry, to: output)
+            written = try inflate(entry, to: output)
         default:
             throw ZipError.unsupportedMethod(entry.method, entry.name)
         }
-    }
 
-    private func copyStored(_ entry: ZipEntry, to output: FileHandle) throws {
-        let chunkSize = 4 << 20
-        var remaining = entry.compressedSize
-        while remaining > 0 {
-            let want = Int(min(UInt64(chunkSize), remaining))
-            guard let chunk = try handle.read(upToCount: want), !chunk.isEmpty else { break }
-            remaining -= UInt64(chunk.count)
-            try output.write(contentsOf: chunk)
+        // 中央目录里写了原始大小，解出来对不上就是数据坏了 —— 宁可报错也不留半截文件
+        if entry.uncompressedSize > 0, UInt64(written) != entry.uncompressedSize {
+            throw ZipError.sizeMismatch(entry.name, Int(entry.uncompressedSize), written)
         }
     }
 
-    private func inflate(_ entry: ZipEntry, to output: FileHandle) throws {
+    private func copyStored(_ entry: ZipEntry, to output: FileHandle) throws -> Int {
+        let chunkSize = 4 << 20
+        var remaining = entry.compressedSize
+        var written = 0
+        while remaining > 0 {
+            let want = Int(min(UInt64(chunkSize), remaining))
+            guard let chunk = try handle.read(upToCount: want), !chunk.isEmpty else {
+                throw ZipError.corrupt(entry.name)
+            }
+            remaining -= UInt64(chunk.count)
+            try output.write(contentsOf: chunk)
+            written += chunk.count
+        }
+        return written
+    }
+
+    private func inflate(_ entry: ZipEntry, to output: FileHandle) throws -> Int {
         var stream = compression_stream(dst_ptr: UnsafeMutablePointer<UInt8>(bitPattern: 0x1)!,
                                         dst_size: 0,
                                         src_ptr: UnsafePointer<UInt8>(bitPattern: 0x1)!,
@@ -166,17 +180,19 @@ final class ZipReader {
         let inBuffer = UnsafeMutablePointer<UInt8>.allocate(capacity: inCapacity)
         defer { inBuffer.deallocate() }
 
-        // COMPRESSION_STREAM_FINALIZE == 1（C 枚举常量），避免跨模块枚举类型摩擦
+        // COMPRESSION_STREAM_FINALIZE == 1（C 枚举常量）
         let finalizeFlag: Int32 = 1
-        var status = COMPRESSION_STATUS_OK
         var remaining = entry.compressedSize
+        var ended = false
+        var written = 0
 
-        while remaining > 0 {
+        while remaining > 0 && !ended {
             let want = Int(min(UInt64(inCapacity), remaining))
-            guard let chunk = try handle.read(upToCount: want), !chunk.isEmpty else { break }
+            guard let chunk = try handle.read(upToCount: want), !chunk.isEmpty else {
+                throw ZipError.corrupt(entry.name)
+            }
             remaining -= UInt64(chunk.count)
             _ = chunk.copyBytes(to: inBuffer, count: chunk.count)
-
             stream.src_ptr = UnsafePointer(inBuffer)
             stream.src_size = chunk.count
             let isLast = remaining == 0
@@ -184,16 +200,37 @@ final class ZipReader {
             repeat {
                 stream.dst_ptr = outBuffer
                 stream.dst_size = outCapacity
-                status = compression_stream_process(&stream, isLast ? finalizeFlag : 0)
+                let status = compression_stream_process(&stream, isLast ? finalizeFlag : 0)
                 if status == COMPRESSION_STATUS_ERROR { throw ZipError.corrupt(entry.name) }
+                if status == COMPRESSION_STATUS_END { ended = true }
                 let produced = outCapacity - stream.dst_size
                 if produced > 0 {
                     try output.write(contentsOf: Data(bytes: outBuffer, count: produced))
+                    written += produced
                 }
-            } while stream.src_size > 0 && status == COMPRESSION_STATUS_OK
-
-            if status == COMPRESSION_STATUS_END { break }
+            } while !ended && stream.src_size > 0
         }
+
+        // 关键修复：最后一块之后压缩流内部可能还压着输出，必须继续 flush 到 END
+        if !ended {
+            stream.src_ptr = UnsafePointer(inBuffer)
+            stream.src_size = 0
+            while !ended {
+                stream.dst_ptr = outBuffer
+                stream.dst_size = outCapacity
+                let status = compression_stream_process(&stream, finalizeFlag)
+                if status == COMPRESSION_STATUS_ERROR { throw ZipError.corrupt(entry.name) }
+                if status == COMPRESSION_STATUS_END { ended = true }
+                let produced = outCapacity - stream.dst_size
+                if produced > 0 {
+                    try output.write(contentsOf: Data(bytes: outBuffer, count: produced))
+                    written += produced
+                }
+                if produced == 0 && status == COMPRESSION_STATUS_OK { break }
+            }
+        }
+
+        return written
     }
 
     // MARK: - 小端读取

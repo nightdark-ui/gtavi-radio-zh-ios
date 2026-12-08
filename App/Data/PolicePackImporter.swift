@@ -14,6 +14,7 @@ final class PolicePackImporter {
         case missingFiles([String])
         case invalidManifest
         case emptyArchive
+        case corruptEntries(Int)
 
         var errorDescription: String? {
             switch self {
@@ -25,6 +26,8 @@ final class PolicePackImporter {
                 return "manifest.json 校验失败（不是 police 资源包）"
             case .emptyArchive:
                 return "压缩包里没有可导入的文件"
+            case .corruptEntries(let size):
+                return "dct.entries.bin 解压后大小异常（\(size) 字节，不是 12 的倍数），请重试导入"
             }
         }
     }
@@ -92,19 +95,38 @@ final class PolicePackImporter {
         try fm.createDirectory(at: Self.stagingDir, withIntermediateDirectories: true)
 
         var done: UInt64 = 0
-        for entry in selected {
-            let target = Self.stagingDir.appendingPathComponent(entry.fileName)
-            try reader.extract(entry, to: target)
-            done += max(entry.uncompressedSize, entry.compressedSize)
-            progress(Status(fraction: min(0.98, Double(done) / Double(max(totalBytes, 1))),
-                            message: "正在解压 \(entry.fileName)"))
+        do {
+            for entry in selected {
+                let target = Self.stagingDir.appendingPathComponent(entry.fileName)
+                try reader.extract(entry, to: target)
+                done += max(entry.uncompressedSize, entry.compressedSize)
+                progress(Status(fraction: min(0.98, Double(done) / Double(max(totalBytes, 1))),
+                                message: "正在解压 \(entry.fileName)"))
+            }
+        } catch {
+            // 失败时清掉半成品，别让下一次“已安装”判断误判
+            try? fm.removeItem(at: Self.stagingDir)
+            throw error
         }
 
         // 校验
         let missing = Self.requiredFiles.filter {
             !fm.fileExists(atPath: Self.stagingDir.appendingPathComponent($0).path)
         }
-        guard missing.isEmpty else { throw ImportError.missingFiles(missing) }
+        guard missing.isEmpty else {
+            try? fm.removeItem(at: Self.stagingDir)
+            throw ImportError.missingFiles(missing)
+        }
+
+        // dct.entries.bin 必须是 12 字节/条，长度不整除就是解压坏了
+        let dctURL = Self.stagingDir.appendingPathComponent("dct.entries.bin")
+        if let attrs = try? fm.attributesOfItem(atPath: dctURL.path),
+           let size = (attrs[.size] as? NSNumber)?.intValue {
+            if size % 12 != 0 {
+                try? fm.removeItem(at: Self.stagingDir)
+                throw ImportError.corruptEntries(size)
+            }
+        }
 
         if let manifestData = try? Data(contentsOf: Self.stagingDir.appendingPathComponent("manifest.json")),
            let object = try? JSONSerialization.jsonObject(with: manifestData) as? [String: Any] {
