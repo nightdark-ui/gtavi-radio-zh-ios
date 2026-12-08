@@ -1,0 +1,97 @@
+name: iOS Build
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+    inputs:
+      fetch_packs:
+        description: "下载并内置基础资源包（约 141 MiB，首次/资源更新时勾选）"
+        type: boolean
+        default: true
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build unsigned IPA
+    runs-on: macos-15
+    timeout-minutes: 90
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          sw_vers
+
+      - name: Cache base packs
+        id: packs-cache
+        uses: actions/cache@v4
+        with:
+          path: Resources/packs
+          key: gta6-packs-base-v1
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Fetch C++ engine (upstream v1.1.1)
+        run: bash scripts/fetch_engine.sh
+
+      - name: Fetch base packs
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.fetch_packs }}
+        run: bash scripts/fetch_packs.sh
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build (iOS Simulator, compile check)
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project GTA6RadioSubs.xcodeproj \
+            -scheme GTA6RadioSubs \
+            -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Build (device, unsigned)
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project GTA6RadioSubs.xcodeproj \
+            -scheme GTA6RadioSubs \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package unsigned IPA
+        run: |
+          APP="build/Build/Products/Release-iphoneos/GTA6RadioSubs.app"
+          test -d "$APP"
+          du -sh "$APP"
+          rm -rf Payload GTA6RadioSubs-unsigned.ipa
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -qry GTA6RadioSubs-unsigned.ipa Payload
+          ls -lh GTA6RadioSubs-unsigned.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GTA6RadioSubs-unsigned-ipa
+          path: GTA6RadioSubs-unsigned.ipa
+          retention-days: 7
+
+      - name: Build log tail on failure
+        if: failure()
+        run: |
+          find build -name "*.xcactivitylog" -o -name "*.log" | head -20 || true

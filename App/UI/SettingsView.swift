@@ -1,0 +1,240 @@
+import SwiftUI
+
+struct SettingsView: View {
+    @ObservedObject var model: AppModel
+    var onOpenDebug: () -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var showPicker = false
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                displaySection
+                audioSection
+                packSection
+                policeSection
+                debugSection
+            }
+            .navigationTitle("设置")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("完成") { dismiss() }
+                }
+            }
+        }
+        .presentationDetents([.large])
+        .sheet(isPresented: $showPicker) {
+            DocumentPicker { url in
+                showPicker = false
+                model.importPolice(from: url)
+            }
+        }
+    }
+
+    // MARK: - 字幕显示
+
+    private var displaySection: some View {
+        Section("字幕") {
+            Picker("语言", selection: $model.settings.language) {
+                ForEach(LanguageMode.allCases) { mode in
+                    Text(mode.label).tag(mode)
+                }
+            }
+            .pickerStyle(.segmented)
+
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Text("字号")
+                    Spacer()
+                    Text(model.settings.fontSize > 0
+                         ? "\(Int(model.settings.fontSize)) pt"
+                         : "自动（按屏幕宽度 4.6%）")
+                        .foregroundStyle(.secondary)
+                }
+                Slider(value: $model.settings.fontSize, in: 0...96, step: 2)
+            }
+
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Text("上下位置")
+                    Spacer()
+                    Text("\(Int(model.settings.verticalOffset)) pt")
+                        .foregroundStyle(.secondary)
+                }
+                Slider(value: $model.settings.verticalOffset, in: -240...240, step: 10)
+            }
+
+            VStack(alignment: .leading, spacing: 10) {
+                Text("预览").font(.caption).foregroundStyle(.secondary)
+                Text("这颗星球上没人能拦得住我们。")
+                    .font(.system(size: previewSize, weight: .semibold))
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.5)
+                    .frame(maxWidth: .infinity, alignment: .center)
+                    .frame(height: 96)
+                    .clipped()
+            }
+        }
+    }
+
+    private var previewSize: CGFloat {
+        let value = model.settings.fontSize > 0 ? model.settings.fontSize : 44
+        return CGFloat(min(max(value, 16), 80))
+    }
+
+    // MARK: - 识别与音频
+
+    private var audioSection: some View {
+        Section("识别") {
+            Picker("灵敏度", selection: $model.settings.sensitivity) {
+                Text("极限高敏").tag(0)
+                Text("增强均衡").tag(1)
+                Text("标准省电").tag(2)
+            }
+            .pickerStyle(.segmented)
+
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Text("麦克风增益")
+                    Spacer()
+                    Text(String(format: "%.1fx", model.settings.micGain))
+                        .foregroundStyle(.secondary)
+                }
+                Slider(value: $model.settings.micGain, in: 0.5...8, step: 0.1)
+            }
+
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Text("静音阈值")
+                    Spacer()
+                    Text("\(Int(model.settings.silenceDb)) dB")
+                        .foregroundStyle(.secondary)
+                }
+                Slider(value: $model.settings.silenceDb, in: -85...(-35), step: 1)
+            }
+
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Text("同步偏移")
+                    Spacer()
+                    Text("\(Int(model.settings.syncOffsetMs)) ms")
+                        .foregroundStyle(.secondary)
+                }
+                Slider(value: $model.settings.syncOffsetMs, in: -2000...2000, step: 50)
+            }
+
+            Text("iPad 只暴露单麦克风（系统内部做波束，不开放多通道），识别走单麦档；把 iPad 靠近电视/音箱、避开桌面共振会明显更准。")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    // MARK: - 资源库
+
+    private var packSection: some View {
+        Section("资源库") {
+            Toggle("电台节目", isOn: packBinding(\.enableRadio))
+            Toggle("电台音乐", isOn: packBinding(\.enableMusic))
+            Toggle("路人 NPC", isOn: packBinding(\.enableNpc))
+            if !model.packsLoaded.isEmpty {
+                Text("已加载：" + model.packsLoaded.joined(separator: "、"))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            if model.micDenied {
+                Text("麦克风权限被拒绝：设置 → 隐私与安全性 → 麦克风 → 打开本 App")
+                    .font(.caption)
+                    .foregroundStyle(.red)
+            }
+        }
+    }
+
+    private func packBinding(_ keyPath: WritableKeyPath<Settings, Bool>) -> Binding<Bool> {
+        Binding(
+            get: { model.settings[keyPath: keyPath] },
+            set: { newValue in
+                var updated = model.settings
+                updated[keyPath: keyPath] = newValue
+                model.settings = updated
+                model.reloadPacks()
+            }
+        )
+    }
+
+    // MARK: - 警用扩展包
+
+    private var policeSection: some View {
+        Section("警用电台（可选扩展包）") {
+            if model.importBusy {
+                VStack(alignment: .leading, spacing: 8) {
+                    ProgressView(value: model.importFraction)
+                    Text(model.importMessage)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            } else if model.policeInstalled {
+                HStack {
+                    Text("已安装")
+                    Spacer()
+                    Text("\(model.policeTracks) 轨 · \(model.policeCues) 条")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Toggle("启用警用电台", isOn: policeBinding)
+                Button(role: .destructive) {
+                    model.removePolicePack()
+                } label: {
+                    Text("删除扩展包")
+                }
+            } else {
+                Button {
+                    showPicker = true
+                } label: {
+                    Label("导入 police_pack.zip（约 1.9 GB）", systemImage: "square.and.arrow.down")
+                }
+                Text("2 GB 会解到 App 容器内（已排除 iCloud 备份），请预留 2.4 GB 以上空间；"
+                     + "导入时按白名单流式解压，不占内存，可切到后台。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            if let error = model.importError {
+                Text(error)
+                    .font(.caption)
+                    .foregroundStyle(.red)
+            }
+        }
+    }
+
+    private var policeBinding: Binding<Bool> {
+        Binding(
+            get: { model.settings.enablePolice },
+            set: { newValue in
+                var updated = model.settings
+                updated.enablePolice = newValue
+                model.settings = updated
+                model.reloadPacks()
+            }
+        )
+    }
+
+    // MARK: - 诊断
+
+    private var debugSection: some View {
+        Section("诊断") {
+            Button {
+                dismiss()
+                onOpenDebug()
+            } label: {
+                HStack {
+                    Label("调试面板", systemImage: "waveform.path.ecg")
+                    Spacer()
+                    Text("\(Int(model.matchMs))ms")
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+}

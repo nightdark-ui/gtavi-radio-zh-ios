@@ -1,0 +1,97 @@
+name: GTA6RadioSubs
+options:
+  bundleIdPrefix: com.gtaviradio
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+  groupSortPosition: top
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    CLANG_CXX_LANGUAGE_STANDARD: "c++20"
+    CLANG_CXX_LIBRARY: "libc++"
+    SWIFT_STRICT_CONCURRENCY: minimal
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+    GCC_WARN_ABOUT_RETURN_TYPE: YES
+    CLANG_WARN_DOCUMENTATION_COMMENTS: NO
+
+targets:
+  GTA6RadioSubs:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+      - path: engine
+        excludes:
+          - "vendor/engine_jni.cpp"
+          - "vendor/host_test.cpp"
+          - "CMakeLists.txt"
+          - "README.md"
+      - path: Resources/packs
+        type: folder
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.gtaviradio.subtitles.ios
+        PRODUCT_NAME: GTA6RadioSubs
+        TARGETED_DEVICE_FAMILY: "2"
+        IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+        MARKETING_VERSION: "0.2.0"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_OBJC_BRIDGING_HEADER: App/Bridge.h
+        HEADER_SEARCH_PATHS:
+          - "$(SRCROOT)/engine"
+          - "$(SRCROOT)/engine/vendor"
+        OTHER_LDFLAGS:
+          - "-lz"
+          - "-lsqlite3"
+        # 自动签名：CI 走 CODE_SIGNING_ALLOWED=NO；本地用 Xcode 时填自己的 Team
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: ""
+      configs:
+        Release:
+          OTHER_CPLUSPLUSFLAGS:
+            - "$(inherited)"
+            - "-O3"
+            - "-fno-math-errno"
+          SWIFT_OPTIMIZATION_LEVEL: "-O"
+          GCC_OPTIMIZATION_LEVEL: "3"
+    info:
+      path: Support/Info.plist
+      properties:
+        CFBundleDisplayName: "GTA6 字幕"
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        LSRequiresIPhoneOS: true
+        UILaunchScreen: {}
+        UIRequiresFullScreen: true
+        UIStatusBarHidden: true
+        UIViewControllerBasedStatusBarAppearance: false
+        UIApplicationSupportsIndirectInputEvents: true
+        # 让 Windows 上的 iTunes「文件共享」能直接把 2 GB 的 police_pack.zip 拖进 App
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UIBackgroundModes:
+          - audio
+        NSMicrophoneUsageDescription: "需要麦克风实时采集电视/音箱外放的游戏音频，用于本地离线识别字幕；音频不会上传或保存。"
+        ITSAppUsesNonExemptEncryption: false
+
+schemes:
+  GTA6RadioSubs:
+    build:
+      targets:
+        GTA6RadioSubs: all
+    run:
+      config: Debug
+    profile:
+      config: Release
+    analyze:
+      config: Debug
+    archive:
+      config: Release

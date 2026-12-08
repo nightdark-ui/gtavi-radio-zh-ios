@@ -1,0 +1,1 @@
+此目录只放 XcodeGen 在 generate 阶段自动生成的 Info.plist（不手写、不进 Git）。

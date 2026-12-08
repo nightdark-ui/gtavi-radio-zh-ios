@@ -1,0 +1,3 @@
+此目录由 scripts/fetch_packs.sh 在 CI / 本地构建前填充：
+  radio/  music/  npc/  各自的 fp_index.bin + subtitles.sqlite + manifest.json
+未填充时 App 能编译，但启动后会提示「未找到字幕资源包」。

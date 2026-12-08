@@ -1,0 +1,125 @@
+import AVFoundation
+import Foundation
+
+/// AVAudioEngine 采集：统一输出「单声道交错 Float32」给 C++ 内核。
+/// 与 Android 的 8 级探测相比，这里只需要一条路径 —— iOS 的内置麦就一种形态，
+/// 多麦波束由系统在内部完成，App 拿不到多通道（iPad 只有 1ch）。
+final class AudioCapture {
+    /// 音频线程回调：交错 Float32，frames = 每声道帧数
+    var onFrames: ((UnsafePointer<Float>, Int) -> Void)?
+
+    private let engine = AVAudioEngine()
+    private var converter: AVAudioConverter?
+    private var outBuffer: AVAudioPCMBuffer?
+    private var tapInstalled = false
+
+    private(set) var tapRate: Double = 0
+    private(set) var isRunning = false
+
+    // MARK: - 会话
+
+    /// 配置并激活 AVAudioSession，返回硬件采样率（通常 48000）
+    @discardableResult
+    func activateSession() throws -> Double {
+        let session = AVAudioSession.sharedInstance()
+        // .record + .default：最不加料的模式，避免系统 AGC/降噪吃掉音乐
+        try session.setCategory(.record, mode: .default, options: [])
+        try? session.setPreferredSampleRate(48_000)
+        try? session.setPreferredIOBufferDuration(0.02)
+        try? session.setPreferredInputNumberOfChannels(1)
+        try session.setActive(true, options: [])
+        return session.sampleRate > 0 ? session.sampleRate : 48_000
+    }
+
+    func deactivateSession() {
+        try? AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
+    }
+
+    // MARK: - 采集
+
+    /// 安装 tap 并启动引擎，返回 tap 实际采样率
+    @discardableResult
+    func startTapping() throws -> Double {
+        if tapInstalled { removeTap() }
+        let input = engine.inputNode
+        let format = input.outputFormat(forBus: 0)
+        guard format.sampleRate > 0, format.channelCount > 0 else {
+            throw NSError(domain: "AudioCapture", code: 1,
+                          userInfo: [NSLocalizedDescriptionKey: "输入格式无效（可能麦克风被系统占用）"])
+        }
+
+        tapRate = format.sampleRate
+        prepareConverter(source: format)
+
+        input.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak self] buffer, _ in
+            self?.handle(buffer)
+        }
+        tapInstalled = true
+
+        engine.prepare()
+        try engine.start()
+        isRunning = true
+        return tapRate
+    }
+
+    func stop() {
+        isRunning = false
+        if tapInstalled { removeTap() }
+        if engine.isRunning { engine.stop() }
+        engine.reset()
+        deactivateSession()
+    }
+
+    private func removeTap() {
+        engine.inputNode.removeTap(onBus: 0)
+        tapInstalled = false
+    }
+
+    // MARK: - 格式转换
+
+    private func prepareConverter(source: AVAudioFormat) {
+        converter = nil
+        outBuffer = nil
+        // 常见情况：单声道 Float32，直接零拷贝喂内核
+        guard !(source.channelCount == 1 && source.commonFormat == .pcmFormatFloat32) else { return }
+        guard let target = AVAudioFormat(commonFormat: .pcmFormatFloat32,
+                                         sampleRate: source.sampleRate,
+                                         channels: 1,
+                                         interleaved: true),
+              let conv = AVAudioConverter(from: source, to: target) else {
+            NSLog("[gs] cannot build AVAudioConverter from %@", source.description)
+            return
+        }
+        converter = conv
+        outBuffer = AVAudioPCMBuffer(pcmFormat: target, frameCapacity: 16_384)
+    }
+
+    private func handle(_ buffer: AVAudioPCMBuffer) {
+        guard isRunning, let callback = onFrames else { return }
+
+        if buffer.format.channelCount == 1,
+           buffer.format.commonFormat == .pcmFormatFloat32,
+           let channels = buffer.floatChannelData,
+           buffer.frameLength > 0 {
+            callback(UnsafePointer(channels[0]), Int(buffer.frameLength))
+            return
+        }
+
+        guard let conv = converter, let out = outBuffer else { return }
+        out.frameLength = 0
+        var supplied = false
+        var error: NSError?
+        conv.convert(to: out, error: &error) { _, status in
+            if supplied {
+                status.pointee = .noDataNow
+                return nil
+            }
+            supplied = true
+            status.pointee = .haveData
+            return buffer
+        }
+        if error == nil, let channels = out.floatChannelData, out.frameLength > 0 {
+            callback(UnsafePointer(channels[0]), Int(out.frameLength))
+        }
+    }
+}

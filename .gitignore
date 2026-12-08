@@ -1,0 +1,22 @@
+# 构建产物
+build/
+DerivedData/
+*.xcodeproj
+*.xcworkspace
+*.ipa
+*.app
+*.dSYM
+
+# 运行时才拉取的上游内核（fetch_engine.sh）
+engine/vendor/
+
+# 资源包（fetch_packs.sh，约 195 MB）
+Resources/packs/*
+!Resources/packs/.gitkeep
+
+# 系统
+.DS_Store
+*.swp
+
+# XcodeGen 生成的 Info.plist
+Support/Info.plist
