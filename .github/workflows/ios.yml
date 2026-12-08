@@ -48,6 +48,15 @@ jobs:
         if: ${{ github.event_name != 'workflow_dispatch' || inputs.fetch_packs }}
         run: bash scripts/fetch_packs.sh
 
+
+      - name: Fetch police HUD pack
+        run: |
+          mkdir -p Resources/hud
+          curl -fL --retry 4 --retry-delay 2 -o /tmp/hud.zip \
+            https://github.com/nightdark-ui/gtavi-radio-zh-ios/releases/download/hud-pack-v1/police-hud-pack.zip
+          unzip -o /tmp/hud.zip -d Resources/hud
+          ls -lh Resources/hud
+
       - name: Generate Xcode project
         run: xcodegen generate
 

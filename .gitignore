@@ -13,6 +13,8 @@ engine/vendor/
 # 资源包（fetch_packs.sh，约 195 MB）
 Resources/packs/*
 !Resources/packs/.gitkeep
+Resources/hud/*
+!Resources/hud/.gitkeep
 
 # 系统
 .DS_Store

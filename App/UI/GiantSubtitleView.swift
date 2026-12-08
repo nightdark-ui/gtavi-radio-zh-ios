@@ -75,33 +75,51 @@ struct GiantSubtitleView: View {
     // MARK: - 顶部状态
 
     private var intelBar: some View {
-        HStack(spacing: 12) {
-            Circle()
-                .fill(model.phase.dotColor)
-                .frame(width: 9, height: 9)
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 10) {
+                Circle()
+                    .fill(model.phase.dotColor)
+                    .frame(width: 9, height: 9)
 
-            Text(model.station.isEmpty ? model.phase.label : model.station)
-                .font(.system(size: 20, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.86))
-                .lineLimit(1)
+                if !model.hudLine1.isEmpty {
+                    Text(model.hudLine1)
+                        .font(.system(size: 21, weight: .semibold))
+                        .foregroundStyle(amber)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                } else {
+                    Text(model.station.isEmpty ? model.phase.label : model.station)
+                        .font(.system(size: 20, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.86))
+                        .lineLimit(1)
+                    if !model.trackTitle.isEmpty, model.trackTitle != model.station {
+                        Text(model.trackTitle)
+                            .font(.system(size: 16))
+                            .foregroundStyle(.white.opacity(0.42))
+                            .lineLimit(1)
+                    }
+                }
 
-            if !model.trackTitle.isEmpty, model.trackTitle != model.station {
-                Text(model.trackTitle)
-                    .font(.system(size: 16))
-                    .foregroundStyle(.white.opacity(0.42))
-                    .lineLimit(1)
-            }
+                Spacer(minLength: 12)
 
-            Spacer(minLength: 12)
-
-            if model.votes > 0 {
-                Text("\(model.votes) 票")
+                if model.votes > 0 {
+                    Text("\(model.votes) 票")
+                        .font(.system(size: 14, design: .monospaced))
+                        .foregroundStyle(.white.opacity(0.32))
+                }
+                Text("\(Int(model.matchMs))ms")
                     .font(.system(size: 14, design: .monospaced))
                     .foregroundStyle(.white.opacity(0.32))
             }
-            Text("\(Int(model.matchMs))ms")
-                .font(.system(size: 14, design: .monospaced))
-                .foregroundStyle(.white.opacity(0.32))
+
+            if !model.hudLine2.isEmpty {
+                Text(model.hudLine2)
+                    .font(.system(size: 17, weight: .regular))
+                    .foregroundStyle(.white.opacity(0.66))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .padding(.leading, 19)
+            }
         }
         .padding(.top, 16)
         .padding(.bottom, 12)

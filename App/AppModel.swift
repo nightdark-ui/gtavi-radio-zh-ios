@@ -92,6 +92,8 @@ final class AppModel: ObservableObject {
     @Published var prevCue: Cue?
     @Published var nextCue: Cue?
     @Published var policeLines: [PoliceLine] = []
+    @Published var hudLine1 = ""
+    @Published var hudLine2 = ""
 
     // 警用扩展包
     @Published var policeInstalled = false
@@ -135,6 +137,15 @@ final class AppModel: ObservableObject {
     // 警用缓冲
     private var policeCueCache: [Int: Cue] = [:]
     private var policeLoading: Set<Int> = []
+
+    // 警情 HUD
+    private var hudState = PoliceHUDState()
+    private lazy var hudStore: HUDStore? = {
+        guard let dir = Bundle.main.url(forResource: "hud", withExtension: nil) else { return nil }
+        let store = HUDStore(path: dir.appendingPathComponent("police-hud-pack.sqlite").path)
+        NSLog("[gs] HUD pack %@", store == nil ? "missing" : "loaded")
+        return store
+    }()
 
     init() {
         settings = SettingsStore.load()
@@ -473,6 +484,13 @@ final class AppModel: ObservableObject {
                               at: ProcessInfo.processInfo.systemUptime)
         policeLines.insert(line, at: 0)
         if policeLines.count > 3 { policeLines.removeLast(policeLines.count - 3) }
+
+        // 查警情效果包 → 更新顶部通栏
+        if let effects = hudStore?.effects(for: cue.src) {
+            hudState.apply(effects, now: ProcessInfo.processInfo.systemUptime)
+            hudLine1 = hudState.line1
+            hudLine2 = hudState.line2
+        }
     }
 
     private func prunePoliceLines() {
@@ -515,6 +533,11 @@ final class AppModel: ObservableObject {
         }
 
         prunePoliceLines()
+
+        if !hudState.isFresh, !(hudLine1.isEmpty && hudLine2.isEmpty) {
+            hudLine1 = ""
+            hudLine2 = ""
+        }
     }
 
     // MARK: - 音频中断/路由变化
