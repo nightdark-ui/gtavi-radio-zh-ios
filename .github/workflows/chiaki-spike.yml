@@ -78,7 +78,10 @@ jobs:
         run: |
           ls -l vendor/chiaki-ng/third-party/nanopb/generator/nanopb_generator.py || true
           /usr/bin/python3 -V || true
-          /usr/bin/python3 -c "import google.protobuf; print('protobuf', google.protobuf.__version__)" || pip3 install --quiet protobuf || true
+          /usr/bin/python3 -m venv /tmp/pbvenv
+          /tmp/pbvenv/bin/pip install --quiet --upgrade pip >/dev/null 2>&1 || true
+          /tmp/pbvenv/bin/pip install --quiet "protobuf<5" || /tmp/pbvenv/bin/pip install --quiet protobuf
+          /tmp/pbvenv/bin/python -c "import google.protobuf as p; print('protobuf', p.__version__)"
           protoc --version || true
 
       - name: Configure chiaki for iOS
@@ -101,7 +104,7 @@ jobs:
             -DCHIAKI_ENABLE_TESTS=OFF \
             -DCHIAKI_ENABLE_STEAM_SHORTCUT=OFF \
             -DCHIAKI_ENABLE_STEAMDECK_NATIVE=OFF \
-            -DPYTHON_EXECUTABLE=/usr/bin/python3 \
+            -DPYTHON_EXECUTABLE=/tmp/pbvenv/bin/python \
             -DOPENSSL_ROOT_DIR=/tmp/openssl-ios \
             -DOPENSSL_CRYPTO_LIBRARY=/tmp/openssl-ios/lib/libcrypto.a \
             -DOPENSSL_SSL_LIBRARY=/tmp/openssl-ios/lib/libssl.a \
@@ -125,7 +128,7 @@ jobs:
           echo "=== errors ==="
           grep -nE "error:|Error [0-9]|fatal error" /tmp/chiaki-build.log | head -40 || true
           echo "=== head ==="
-          head -30 /tmp/chiaki-build.log || true
+          head -40 /tmp/chiaki-build.log || true
           echo "=== tail ==="
           tail -20 /tmp/chiaki-build.log
           cp -f /tmp/chiaki-build.log ../diag/ 2>/dev/null || cp -f /tmp/chiaki-build.log diag/ 2>/dev/null || true
