@@ -259,7 +259,7 @@ struct PoliceHUDState {
         switch stage {
         case "ordered": return "已下令"
         case "dispatched": return "已派遣"
-        case "en_route": return "在途"
+        case "en_route": return "在路上"
         case "requested": return "已请求"
         case "deploying": return "部署中"
         case "on_scene": return "已到场"
