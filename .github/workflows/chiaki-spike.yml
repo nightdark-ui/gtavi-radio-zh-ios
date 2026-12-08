@@ -117,6 +117,15 @@ jobs:
             2>&1 | grep -E "Error|error|Could NOT find|Found|disabled|enabled" | tail -60
 
 
+      - name: Pre-generate nanopb
+        continue-on-error: true
+        run: |
+          cd vendor/chiaki-ng/build-ios
+          mkdir -p lib/protobuf
+          protoc -o lib/protobuf/takion.pb ../lib/protobuf/takion.proto -I../lib/protobuf && echo "pb OK"
+          /tmp/pbvenv/bin/python ../third-party/nanopb/generator/nanopb_generator.py lib/protobuf/takion.pb 2>&1 | tail -25
+          ls -l lib/protobuf/ || true
+
       - name: Build chiaki-lib
         continue-on-error: true
         run: |
@@ -127,11 +136,11 @@ jobs:
           echo "build rc=$rc"
           echo "=== errors ==="
           grep -nE "error:|Error [0-9]|fatal error" /tmp/chiaki-build.log | head -40 || true
-          echo "=== head ==="
-          head -40 /tmp/chiaki-build.log || true
+          echo "=== window ==="
+          sed -n '30,90p' /tmp/chiaki-build.log || true
           echo "=== tail ==="
           tail -20 /tmp/chiaki-build.log
-          cp -f /tmp/chiaki-build.log ../diag/ 2>/dev/null || cp -f /tmp/chiaki-build.log diag/ 2>/dev/null || true
+          cp -f /tmp/chiaki-build.log "$GITHUB_WORKSPACE/diag/" 2>/dev/null || true
           exit 0
 
       - name: Save diagnostics
