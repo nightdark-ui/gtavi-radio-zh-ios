@@ -1,4 +1,4 @@
-﻿name: GTA6RadioSubs
+name: GTA6RadioSubs
 options:
   bundleIdPrefix: com.gtaviradio
   deploymentTarget:
@@ -46,7 +46,6 @@ targets:
         OTHER_LDFLAGS:
           - "-lz"
           - "-lsqlite3"
-        # 鑷姩绛惧悕锛欳I 璧?CODE_SIGNING_ALLOWED=NO锛涙湰鍦扮敤 Xcode 鏃跺～鑷繁鐨?Team
         CODE_SIGN_STYLE: Automatic
         DEVELOPMENT_TEAM: ""
       configs:
@@ -60,7 +59,7 @@ targets:
     info:
       path: Support/Info.plist
       properties:
-        CFBundleDisplayName: "GTA6 瀛楀箷"
+        CFBundleDisplayName: "GTA6 字幕"
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         LSRequiresIPhoneOS: true
@@ -69,7 +68,6 @@ targets:
         UIStatusBarHidden: true
         UIViewControllerBasedStatusBarAppearance: false
         UIApplicationSupportsIndirectInputEvents: true
-        # 璁?Windows 涓婄殑 iTunes銆屾枃浠跺叡浜€嶈兘鐩存帴鎶?2 GB 鐨?police_pack.zip 鎷栬繘 App
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
         UISupportedInterfaceOrientations:
@@ -80,7 +78,7 @@ targets:
           - UIInterfaceOrientationLandscapeRight
         UIBackgroundModes:
           - audio
-        NSMicrophoneUsageDescription: "闇€瑕侀害鍏嬮瀹炴椂閲囬泦鐢佃/闊崇澶栨斁鐨勬父鎴忛煶棰戯紝鐢ㄤ簬鏈湴绂荤嚎璇嗗埆瀛楀箷锛涢煶棰戜笉浼氫笂浼犳垨淇濆瓨銆?
+        NSMicrophoneUsageDescription: "需要麦克风实时采集电视/音箱外放的游戏音频，用于本地离线识别字幕；音频不会上传或保存。"
         ITSAppUsesNonExemptEncryption: false
 
 schemes:
