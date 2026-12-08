@@ -244,8 +244,8 @@ final class AppModel: ObservableObject {
     private func applySettings() {
         var cfg = EngineConfig()
         cfg.silenceDb = settings.silenceDb
-        cfg.minVotes = 8
-        cfg.margin = 1.45
+        cfg.minVotes = settings.effectiveMinVotes
+        cfg.margin = settings.effectiveMargin
         // 数字/有线输入已经有满幅电平，再乘增益只会削顶
         cfg.micGain = capture.isWiredInput ? min(settings.micGain, 1.0) : settings.micGain
         cfg.sensitivity = settings.engineSensitivity

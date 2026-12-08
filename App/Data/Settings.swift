@@ -12,6 +12,14 @@ enum LanguageMode: String, Codable, CaseIterable, Identifiable {
     }
 }
 
+/// 一档灵敏度对应的引擎参数
+struct SensitivityProfile {
+    var engine: Int32      // 0=标准 1=均衡 2=极限
+    var minVotes: Double   // 命中所需票数
+    var margin: Double     // 第一名对第二名的领先倍数
+    var intervalMs: Double // 步进间隔
+}
+
 struct Settings: Codable, Equatable {
     var language: LanguageMode = .both
 
@@ -22,8 +30,15 @@ struct Settings: Codable, Equatable {
 
     var micGain: Double = 3.5
     var silenceDb: Double = -78
-    /// 0 = 极限高敏，1 = 增强均衡，2 = 标准省电
-    var sensitivity: Int = 0
+
+    /// 灵敏度预设：0 极限+ / 1 高敏 / 2 均衡 / 3 省电 / 4 极省电
+    var sensitivity: Int = 1
+    /// 打开后用下面的手动值覆盖预设
+    var useCustomTuning: Bool = false
+    var customMinVotes: Double = 8
+    var customMargin: Double = 1.45
+    var customIntervalMs: Double = 350
+
     var syncOffsetMs: Double = 0
 
     var enableRadio = true
@@ -32,6 +47,71 @@ struct Settings: Codable, Equatable {
     var enablePolice = false
 
     var showDebugInSettings = true
+
+    // MARK: - 预设
+
+    static let presetNames = ["极限+", "高敏", "均衡", "省电", "极省电"]
+
+    static let presets: [SensitivityProfile] = [
+        // engine, minVotes, margin, intervalMs
+        SensitivityProfile(engine: 2, minVotes: 6,  margin: 1.30, intervalMs: 300),
+        SensitivityProfile(engine: 2, minVotes: 8,  margin: 1.45, intervalMs: 350),
+        SensitivityProfile(engine: 1, minVotes: 9,  margin: 1.55, intervalMs: 450),
+        SensitivityProfile(engine: 0, minVotes: 10, margin: 1.70, intervalMs: 550),
+        SensitivityProfile(engine: 0, minVotes: 12, margin: 1.90, intervalMs: 700),
+    ]
+
+    var profile: SensitivityProfile {
+        let index = min(max(sensitivity, 0), Self.presets.count - 1)
+        guard useCustomTuning else { return Self.presets[index] }
+        return SensitivityProfile(
+            engine: Self.presets[index].engine,
+            minVotes: min(max(customMinVotes, 3), 15),
+            margin: min(max(customMargin, 1.10), 2.20),
+            intervalMs: min(max(customIntervalMs, 250), 900)
+        )
+    }
+
+    var engineSensitivity: Int32 { profile.engine }
+    var stepInterval: Double { profile.intervalMs / 1000.0 }
+    var effectiveMinVotes: Int32 { Int32(profile.minVotes.rounded()) }
+    var effectiveMargin: Double { (profile.margin * 100).rounded() / 100 }
+
+    var presetName: String {
+        Self.presetNames[min(max(sensitivity, 0), Self.presetNames.count - 1)]
+    }
+
+    // MARK: - 兼容旧版本存储（新字段缺省时不能整份丢弃）
+
+    enum CodingKeys: String, CodingKey {
+        case language, fontSize, verticalOffset, micGain, silenceDb
+        case sensitivity, useCustomTuning, customMinVotes, customMargin, customIntervalMs
+        case syncOffsetMs, enableRadio, enableMusic, enableNpc, enablePolice
+        case showDebugInSettings
+    }
+
+    init() {}
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let defaults = Settings()
+        language = try container.decodeIfPresent(LanguageMode.self, forKey: .language) ?? defaults.language
+        fontSize = try container.decodeIfPresent(Double.self, forKey: .fontSize) ?? defaults.fontSize
+        verticalOffset = try container.decodeIfPresent(Double.self, forKey: .verticalOffset) ?? defaults.verticalOffset
+        micGain = try container.decodeIfPresent(Double.self, forKey: .micGain) ?? defaults.micGain
+        silenceDb = try container.decodeIfPresent(Double.self, forKey: .silenceDb) ?? defaults.silenceDb
+        sensitivity = try container.decodeIfPresent(Int.self, forKey: .sensitivity) ?? defaults.sensitivity
+        useCustomTuning = try container.decodeIfPresent(Bool.self, forKey: .useCustomTuning) ?? defaults.useCustomTuning
+        customMinVotes = try container.decodeIfPresent(Double.self, forKey: .customMinVotes) ?? defaults.customMinVotes
+        customMargin = try container.decodeIfPresent(Double.self, forKey: .customMargin) ?? defaults.customMargin
+        customIntervalMs = try container.decodeIfPresent(Double.self, forKey: .customIntervalMs) ?? defaults.customIntervalMs
+        syncOffsetMs = try container.decodeIfPresent(Double.self, forKey: .syncOffsetMs) ?? defaults.syncOffsetMs
+        enableRadio = try container.decodeIfPresent(Bool.self, forKey: .enableRadio) ?? defaults.enableRadio
+        enableMusic = try container.decodeIfPresent(Bool.self, forKey: .enableMusic) ?? defaults.enableMusic
+        enableNpc = try container.decodeIfPresent(Bool.self, forKey: .enableNpc) ?? defaults.enableNpc
+        enablePolice = try container.decodeIfPresent(Bool.self, forKey: .enablePolice) ?? defaults.enablePolice
+        showDebugInSettings = try container.decodeIfPresent(Bool.self, forKey: .showDebugInSettings) ?? defaults.showDebugInSettings
+    }
 }
 
 enum SettingsStore {
@@ -42,7 +122,9 @@ enum SettingsStore {
               var decoded = try? JSONDecoder().decode(Settings.self, from: data) else {
             return Settings()
         }
-        // iOS 单麦实测电平偏低：把还停留在旧默认值的用户迁移到新默认值
+        // 老版本只有 3 档（0 极限/1 均衡/2 省电），映射到新的 5 档
+        if decoded.sensitivity == 0 { decoded.sensitivity = 0 }
+        if decoded.sensitivity == 2 { decoded.sensitivity = 3 }
         if decoded.micGain == 2.5 { decoded.micGain = 3.5 }
         if decoded.silenceDb == -70 { decoded.silenceDb = -78 }
         return decoded
@@ -55,17 +137,8 @@ enum SettingsStore {
 }
 
 extension Settings {
-    /// SwiftUI 里的 0/1/2 → 内核的 SensitivityMode(0=标准,1=均衡,2=极限)
-    var engineSensitivity: Int32 {
-        switch sensitivity {
-        case 0: return 2
-        case 1: return 1
-        default: return 0
-        }
-    }
-
-    /// 步进间隔：极限/均衡 350ms（警用短播报靠它抢时间），省电 500ms
-    var stepInterval: Double {
-        sensitivity >= 2 ? 0.50 : 0.35
+    /// 给设置页显示的一句话摘要
+    var tuningSummary: String {
+        "\(presetName) · \(effectiveMinVotes) 票 · 余量 \(String(format: "%.2f", effectiveMargin)) · \(Int(profile.intervalMs))ms"
     }
 }

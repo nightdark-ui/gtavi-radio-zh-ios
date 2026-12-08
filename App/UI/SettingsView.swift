@@ -11,6 +11,7 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 displaySection
+                sensitivitySection
                 audioSection
                 packSection
                 policeSection
@@ -84,17 +85,77 @@ struct SettingsView: View {
         return CGFloat(min(max(value, 16), 80))
     }
 
-    // MARK: - 识别与音频
+    // MARK: - 灵敏度
 
-    private var audioSection: some View {
-        Section("识别") {
-            Picker("灵敏度", selection: $model.settings.sensitivity) {
-                Text("极限高敏").tag(0)
-                Text("增强均衡").tag(1)
-                Text("标准省电").tag(2)
+    private var sensitivitySection: some View {
+        Section("识别灵敏度") {
+            Picker("档位", selection: $model.settings.sensitivity) {
+                ForEach(0..<Settings.presetNames.count, id: \.self) { index in
+                    Text(Settings.presetNames[index]).tag(index)
+                }
             }
             .pickerStyle(.segmented)
 
+            Text(model.settings.tuningSummary)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
+            Toggle("手动微调（进阶）", isOn: $model.settings.useCustomTuning)
+
+            if model.settings.useCustomTuning {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Text("命中票数下限")
+                        Spacer()
+                        Text("\(Int(model.settings.customMinVotes)) 票")
+                            .foregroundStyle(.secondary)
+                    }
+                    Slider(value: $model.settings.customMinVotes, in: 3...15, step: 1)
+                    Text("越低越容易出字，也越容易误报（默认 8）")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Text("判定余量")
+                        Spacer()
+                        Text(String(format: "%.2f", model.settings.customMargin))
+                            .foregroundStyle(.secondary)
+                    }
+                    Slider(value: $model.settings.customMargin, in: 1.10...2.20, step: 0.05)
+                    Text("第一名要比第二名领先多少倍才算命中，越低越灵敏（默认 1.45）")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Text("步进间隔")
+                        Spacer()
+                        Text("\(Int(model.settings.customIntervalMs)) ms")
+                            .foregroundStyle(.secondary)
+                    }
+                    Slider(value: $model.settings.customIntervalMs, in: 250...900, step: 50)
+                    Text("越小反应越快、越耗电（默认 350ms）")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+
+                Button("恢复当前档位默认值") {
+                    let preset = Settings.presets[min(max(model.settings.sensitivity, 0), Settings.presets.count - 1)]
+                    model.settings.customMinVotes = preset.minVotes
+                    model.settings.customMargin = preset.margin
+                    model.settings.customIntervalMs = preset.intervalMs
+                }
+            }
+        }
+    }
+
+    // MARK: - 识别与音频
+
+    private var audioSection: some View {
+        Section("音频") {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
                     Text("麦克风增益")
