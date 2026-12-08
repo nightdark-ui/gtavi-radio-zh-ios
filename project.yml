@@ -47,7 +47,7 @@ targets:
           - "$(SRCROOT)/engine/vendor"
           - "$(SRCROOT)/vendor/chiaki/include"
           - "$(SRCROOT)/vendor/chiaki/include/protobuf"
-        OTHER_LDFLAGS:
+        OTHER_LDFLAGS[sdk=iphoneos*]:
           - "-lz"
           - "-lsqlite3"
           - "-L$(SRCROOT)/vendor/chiaki/lib"
@@ -58,6 +58,9 @@ targets:
           - "-lopus"
           - "-lssl"
           - "-lcrypto"
+        OTHER_LDFLAGS[sdk=iphonesimulator*]:
+          - "-lz"
+          - "-lsqlite3"
         CLANG_CXX_LANGUAGE_STANDARD: "c++20"
         CLANG_CXX_LIBRARY: "libc++"
         LIBRARY_SEARCH_PATHS:

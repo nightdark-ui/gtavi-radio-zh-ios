@@ -1,5 +1,8 @@
 #include "chiaki_bridge.h"
 
+#include <TargetConditionals.h>
+
+#if !TARGET_OS_SIMULATOR
 #include <chiaki/session.h>
 #include <chiaki/log.h>
 
@@ -21,3 +24,12 @@ int gs_chiaki_linked(void)
     }
     return 1;
 }
+
+#else  // 模拟器：静态库只有 arm64 真机切片
+
+int gs_chiaki_linked(void)
+{
+    return 0;
+}
+
+#endif
