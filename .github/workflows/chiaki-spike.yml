@@ -49,7 +49,8 @@ jobs:
             -DOPUS_BUILD_PROGRAMS=OFF -DOPUS_BUILD_TESTING=OFF \
             -DBUILD_SHARED_LIBS=OFF 2>&1 | tail -5
           cmake --build build-ios -j4 2>&1 | tail -5
-          find build-ios -name "libopus.a" -exec ls -lh {} \;
+          cmake --install build-ios --prefix /tmp/opus-install >/dev/null
+          ls -lh /tmp/opus-install/lib/libopus.a /tmp/opus-install/include/opus/opus.h
 
 
       - name: Build OpenSSL for iOS
@@ -109,8 +110,8 @@ jobs:
             -DOPENSSL_CRYPTO_LIBRARY=/tmp/openssl-ios/lib/libcrypto.a \
             -DOPENSSL_SSL_LIBRARY=/tmp/openssl-ios/lib/libssl.a \
             -DOPENSSL_INCLUDE_DIR=/tmp/openssl-ios/include \
-            -DOpus_INCLUDE_DIRS=/tmp/opus/include \
-            -DOpus_LIBRARIES=/tmp/opus/build-ios/libopus.a \
+            -DOpus_INCLUDE_DIRS=/tmp/opus-install/include \
+            -DOpus_LIBRARIES=/tmp/opus-install/lib/libopus.a \
             -DCMAKE_PREFIX_PATH="/tmp/ios-deps;/tmp/openssl-ios;/tmp/opus" \
             -DCMAKE_FIND_ROOT_PATH="/tmp/ios-deps;/tmp/openssl-ios;/tmp/opus" \
             -DCMAKE_FIND_ROOT_PATH_MODE_PACKAGE=ONLY \
