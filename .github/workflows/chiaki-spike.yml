@@ -4,6 +4,7 @@ name: Chiaki Spike (P4)
 # 每轮把上一个缺口补掉，并把新的失败点记录到 artifact。
 
 on:
+  # force run
   workflow_dispatch:
   push:
     paths:
