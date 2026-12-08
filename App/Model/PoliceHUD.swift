@@ -20,35 +20,35 @@ struct PoliceHUDState {
                   let values = item["values"] as? [String: Any] else { continue }
             switch target {
             case "visual":
-                if let state = str(values["state"]) { visual = Self.visualLabel(state) }
+                if let state = Self.str(values["state"]) { visual = Self.visualLabel(state) }
             case "suspects":
-                suspects = str(values["label"]) ?? str(values["state"]).map(Self.suspectLabel)
+                suspects = Self.str(values["label"]) ?? Self.str(values["state"]).map(Self.suspectLabel)
             case "clothing":
                 if let parts = values["parts"] as? [String: [String: Any]] {
                     for (_, part) in parts {
-                        if let text = str(part["description"]) ?? Self.clothingText(part) {
-                            appendUnique(text, to: &clothing, cap: 2)
+                        if let text = Self.str(part["description"]) ?? Self.clothingText(part) {
+                            Self.appendUnique(text, to: &clothing, cap: 2)
                         }
                     }
                 }
             case "mobility":
                 vehicle = Self.vehicleText(values)
             case "location":
-                if let place = str(values["place"]) {
-                    let direction = str(values["direction"])
+                if let place = Self.str(values["place"]) {
+                    let direction = Self.str(values["direction"])
                     location = direction.map { "\(place) · \($0)" } ?? place
                 }
             case "deployment":
-                if let unit = str(values["unit"]) {
-                    let stage = str(values["stage"]).map(Self.stageLabel) ?? ""
-                    appendUnique(stage.isEmpty ? unit : "\(unit) \(stage)", to: &units, cap: 2)
+                if let unit = Self.str(values["unit"]) {
+                    let stage = Self.str(values["stage"]).map(Self.stageLabel) ?? ""
+                    Self.appendUnique(stage.isEmpty ? unit : "\(unit) \(stage)", to: &units, cap: 2)
                 }
             case "search":
-                search = str(values["state"]).map { $0 == "ordered" ? "搜索中" : $0 }
+                search = Self.str(values["state"]).map { $0 == "ordered" ? "搜索中" : $0 }
             case "majorEvent":
-                alert = str(values["label"])
+                alert = Self.str(values["label"])
             case "threat":
-                alert = str(values["label"]) ?? str(values["weaponClass"])
+                alert = Self.str(values["label"]) ?? Self.str(values["weaponClass"])
             default:
                 break
             }
@@ -78,12 +78,12 @@ struct PoliceHUDState {
 
     // MARK: - 渲染辅助
 
-    private func str(_ value: Any?) -> String? {
+    private static func str(_ value: Any?) -> String? {
         guard let text = value as? String, !text.isEmpty else { return nil }
         return text
     }
 
-    private mutating func appendUnique(_ text: String, to list: inout [String], cap: Int) {
+    private static func appendUnique(_ text: String, to list: inout [String], cap: Int) {
         guard !text.isEmpty, !list.contains(text) else { return }
         list.append(text)
         if list.count > cap { list.removeFirst(list.count - cap) }
