@@ -64,7 +64,7 @@ struct DebugView: View {
             }
             GridRow {
                 metric("警用库", model.policeStatus)
-                metric("输入", "\(model.effChannels)/\(model.physChannels) ch")
+                metric("警用命中", "\(model.policeHits) 次")
             }
         }
         .font(.system(size: 13))

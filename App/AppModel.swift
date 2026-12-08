@@ -72,6 +72,7 @@ final class AppModel: ObservableObject {
     @Published var sessionBuilds = 0
     @Published var tapRestarts = 0
     @Published var policeStatus = "未安装"
+    @Published var policeHits = 0
 
     // 警用扩展包
     @Published var policeInstalled = false
@@ -298,6 +299,7 @@ final class AppModel: ObservableObject {
         stepEmaMs = r.stepEmaMs
         throttle = r.throttle
         workers = r.workers
+        if r.stage >= 7 { policeHits += 1 }
 
         let newPhase: EnginePhase
         switch r.state {
