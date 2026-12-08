@@ -15,6 +15,8 @@ PLATFORM_FLAGS=(
 
 mkdir -p "$PREFIX"/{lib,include,lib/pkgconfig}
 say() { printf '\n=== %s ===\n' "$*"; }
+mkdir -p /tmp/dep-logs
+trap 'cp -f /tmp/*.log /tmp/dep-logs/ 2>/dev/null || true' EXIT
 
 build_jsonc() {
   say json-c
@@ -23,7 +25,8 @@ build_jsonc() {
   curl -fsSL -o /tmp/jsonc.tar.gz https://github.com/json-c/json-c/archive/refs/tags/json-c-0.17-20230812.tar.gz || return 1
   tar -xzf /tmp/jsonc.tar.gz -C /tmp/json-c-src --strip-components=1
   cd /tmp/json-c-src
-  cmake -B b -S . "${PLATFORM_FLAGS[@]}" -DBUILD_SHARED_LIBS=OFF -DBUILD_TESTING=OFF >/tmp/jsonc-cfg.log 2>&1 || { tail -20 /tmp/jsonc-cfg.log; return 1; }
+  cmake -B b -S . "${PLATFORM_FLAGS[@]}" -DBUILD_SHARED_LIBS=OFF -DBUILD_STATIC_LIBS=ON \
+    -DBUILD_TESTING=OFF -DDISABLE_WERROR=ON -DCMAKE_C_FLAGS="-Wno-error" >/tmp/jsonc-cfg.log 2>&1 || { tail -20 /tmp/jsonc-cfg.log; return 1; }
   cmake --build b -j4 >/tmp/jsonc-build.log 2>&1 || { tail -30 /tmp/jsonc-build.log; return 1; }
   cmake --install b >/tmp/jsonc-install.log 2>&1 || { tail -20 /tmp/jsonc-install.log; return 1; }
   ls -lh "$PREFIX/lib/libjson-c.a"
@@ -82,6 +85,8 @@ build_curl() {
   cmake -B b -S . "${PLATFORM_FLAGS[@]}" \
     -DBUILD_SHARED_LIBS=OFF -DBUILD_CURL_EXE=OFF -DCURL_USE_OPENSSL=ON \
     -DOPENSSL_ROOT_DIR="$OSSL" -DOPENSSL_INCLUDE_DIR="$OSSL/include" \
+    -DOPENSSL_CRYPTO_LIBRARY="$OSSL/lib/libcrypto.a" \
+    -DOPENSSL_SSL_LIBRARY="$OSSL/lib/libssl.a" \
     -DCURL_CA_BUNDLE=none -DUSE_LIBIDN2=OFF -DCURL_USE_LIBPSL=OFF \
     -DUSE_NGHTTP2=OFF -DUSE_LIBSSH2=OFF -DCURL_DISABLE_LDAP=ON \
     -DCURL_DISABLE_TELNET=ON -DCURL_DISABLE_TFTP=ON -DCURL_DISABLE_FTP=ON \
