@@ -66,10 +66,19 @@ jobs:
           make install_sw >/tmp/ossl-install.log 2>&1 || { tail -20 /tmp/ossl-install.log; exit 1; }
           ls -lh /tmp/openssl-ios/lib/libssl.a /tmp/openssl-ios/lib/libcrypto.a
 
+
+      - name: Build iOS deps (json-c, miniupnpc, libevent, curl)
+        continue-on-error: true
+        run: |
+          bash scripts/build_ios_deps.sh 2>&1 | tail -60
+
       - name: Configure chiaki for iOS
         continue-on-error: true
         run: |
           cd vendor/chiaki-ng
+          export PKG_CONFIG_LIBDIR=/tmp/ios-deps/lib/pkgconfig
+          export PKG_CONFIG_PATH=/tmp/ios-deps/lib/pkgconfig:/tmp/openssl-ios/lib/pkgconfig
+          export PKG_CONFIG_SYSROOT_DIR=""
           cmake -B build-ios -S . \
             -DCMAKE_SYSTEM_NAME=iOS \
             -DCMAKE_OSX_SYSROOT=iphoneos \
@@ -88,7 +97,8 @@ jobs:
             -DOPENSSL_INCLUDE_DIR=/tmp/openssl-ios/include \
             -DOpus_INCLUDE_DIRS=/tmp/opus/include \
             -DOpus_LIBRARIES=/tmp/opus/build-ios/libopus.a \
-            -DCMAKE_PREFIX_PATH="/tmp/openssl-ios;/tmp/opus" \
+            -DCMAKE_PREFIX_PATH="/tmp/ios-deps;/tmp/openssl-ios;/tmp/opus" \
+            -DCMAKE_FIND_ROOT_PATH="/tmp/ios-deps;/tmp/openssl-ios;/tmp/opus" \
             -DCMAKE_FIND_ROOT_PATH_MODE_PACKAGE=ONLY \
             2>&1 | grep -E "Error|error|Could NOT find|Found|disabled|enabled" | tail -60
 
