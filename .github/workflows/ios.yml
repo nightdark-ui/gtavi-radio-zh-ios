@@ -14,6 +14,9 @@ concurrency:
   group: ios-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: write   # 需要写权限才能发布 Release
+
 jobs:
   build:
     name: Build unsigned IPA
@@ -90,6 +93,20 @@ jobs:
           name: GTA6RadioSubs-unsigned-ipa
           path: GTA6RadioSubs-unsigned.ipa
           retention-days: 7
+
+      # 把同一份 IPA 挂到 Release 上：不用登录 Actions 页面、没有 7 天过期、链接固定
+      - name: Publish IPA to Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest-ipa
+          name: 最新构建 · 未签名 IPA
+          make_latest: true
+          body: |
+            由 GitHub Actions 自动构建（commit `${{ github.sha }}`）。
+
+            下载 `GTA6RadioSubs-unsigned.ipa`，用 Sideloadly / AltStore 用自己的 Apple ID 签名后安装。
+            内置 radio / music / npc 三个基础库；警用电台请在 App 设置里导入 `police_pack.zip`。
+          files: GTA6RadioSubs-unsigned.ipa
 
       - name: Build log tail on failure
         if: failure()
