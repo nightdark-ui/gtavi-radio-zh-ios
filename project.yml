@@ -54,7 +54,6 @@ targets:
           - "-lchiaki"
           - "-lcurl"
           - "-ljson-c"
-          - "-levent"
           - "-lminiupnpc"
           - "-lopus"
           - "-lssl"
