@@ -28,6 +28,26 @@ struct GiantSubtitleView: View {
             intelBar
             Spacer(minLength: 6)
 
+            subtitleBlock
+                .offset(y: clampedOffset)
+                .animation(.easeOut(duration: 0.16), value: model.settings.verticalOffset)
+
+            Spacer(minLength: 14)
+            policeList
+        }
+        .padding(.horizontal, horizontalMargin)
+        .padding(.bottom, 14)
+    }
+
+    /// 「上下位置」滑杆：限制在画面中部，避免撞到顶部通栏或底部警用列表
+    private var clampedOffset: CGFloat {
+        let raw = CGFloat(model.settings.verticalOffset)
+        let limit = size.height * 0.18
+        return min(max(raw, -limit), limit)
+    }
+
+    private var subtitleBlock: some View {
+        VStack(spacing: 0) {
             if let npc = model.npcCue, !npc.zh.isEmpty {
                 Text(displayText(npc))
                     .font(.system(size: npcSize, weight: .regular))
@@ -69,12 +89,7 @@ struct GiantSubtitleView: View {
                     .frame(maxWidth: .infinity)
                     .padding(.top, 12)
             }
-
-            Spacer(minLength: 14)
-            policeList
         }
-        .padding(.horizontal, horizontalMargin)
-        .padding(.bottom, 14)
     }
 
     // MARK: - 顶部状态
