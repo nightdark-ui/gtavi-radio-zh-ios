@@ -80,7 +80,7 @@ jobs:
           /usr/bin/python3 -V || true
           /usr/bin/python3 -m venv /tmp/pbvenv
           /tmp/pbvenv/bin/pip install --quiet --upgrade pip >/dev/null 2>&1 || true
-          /tmp/pbvenv/bin/pip install --quiet "protobuf<5" || /tmp/pbvenv/bin/pip install --quiet protobuf
+          /tmp/pbvenv/bin/pip install --quiet "protobuf>=5,<7"
           /tmp/pbvenv/bin/python -c "import google.protobuf as p; print('protobuf', p.__version__)"
           protoc --version || true
 
