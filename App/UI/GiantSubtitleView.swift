@@ -226,6 +226,9 @@ struct GiantSubtitleView: View {
     }
 
     private var mainText: String {
+        if model.mainIsNpc, let npc = model.npcCue, !npc.zh.isEmpty {
+            return displayText(npc)
+        }
         if let cue = model.displayCue {
             if !cue.zh.isEmpty { return cue.zh }
             if !cue.src.isEmpty { return cue.src }
@@ -274,9 +277,10 @@ struct GiantSubtitleView: View {
         return base * min(1.0, remaining / 1.5)
     }
 
+    /// 路人台词统一带前缀：说话人未知时用「路人：」
     private func displayText(_ cue: Cue) -> String {
         let speaker = AppModel.localizedSpeaker(cue.speaker)
-        if speaker.isEmpty { return cue.zh }
-        return "\(speaker)：\(cue.zh)"
+        let prefix = speaker.isEmpty ? "路人" : speaker
+        return "\(prefix)：\(cue.zh)"
     }
 }
