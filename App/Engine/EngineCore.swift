@@ -21,6 +21,11 @@ struct StepResult {
     var voiceSnrDb: Double = 0
     var ctxActive: Bool = false
     var ctxSlot: Int = 0
+    // 背景域（前景 NPC/警用抢占时，背景电台仍在跟踪）
+    var bgState: Int = 0
+    var bgLibIndex: Int = 0
+    var bgTrackN: Int = 0
+    var bgPos: Double = 0
 
     init() {}
 
@@ -45,6 +50,10 @@ struct StepResult {
         voiceSnrDb = s.voice_snr_db
         ctxActive = s.ctx_active >= 0.5
         ctxSlot = Int(s.ctx_slot)
+        bgState = Int(s.bg_state)
+        bgLibIndex = Int(s.bg_lib_index)
+        bgTrackN = Int(s.bg_track_n)
+        bgPos = s.bg_pos_sec
     }
 }
 

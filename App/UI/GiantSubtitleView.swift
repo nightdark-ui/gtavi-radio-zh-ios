@@ -1,0 +1,178 @@
+import SwiftUI
+
+/// E1「巨幕」布局：平板独立看字幕，主字幕铺满、其余信息贴边
+///   顶部：电台 / 状态条
+///   路人：54pt
+///   上下句：38pt 渐隐
+///   主字幕：132pt（超出自动缩）
+///   警用：底部淡入列表，最多 3 条，保留 10s
+struct GiantSubtitleView: View {
+    @ObservedObject var model: AppModel
+    let size: CGSize
+
+    private var scale: CGFloat { min(max(CGFloat(model.settings.fontScale), 0.8), 1.4) }
+    private var mainSize: CGFloat { 132 * scale }
+    private var subSize: CGFloat { 38 * scale }
+    private var npcSize: CGFloat { 54 * scale }
+    private var policeSize: CGFloat { 22 * scale }
+    private var horizontalMargin: CGFloat { 28 }
+    private let amber = Color(red: 0.886, green: 0.612, blue: 0.157)
+
+    var body: some View {
+        VStack(spacing: 0) {
+            intelBar
+            Spacer(minLength: 6)
+
+            if let npc = model.npcCue, !npc.zh.isEmpty {
+                Text(displayText(npc))
+                    .font(.system(size: npcSize, weight: .regular))
+                    .foregroundStyle(.white.opacity(0.82))
+                    .multilineTextAlignment(.center)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.55)
+                    .frame(maxWidth: .infinity)
+            }
+
+            if model.settings.layout.usesPrevNext, let prev = model.prevCue, !prev.zh.isEmpty {
+                Text(prev.zh)
+                    .font(.system(size: subSize, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.22))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.55)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, npcSize * 0.5)
+            }
+
+            mainLine
+
+            if model.settings.language != .zh, let src = model.activeCue?.src, !src.isEmpty {
+                Text(src)
+                    .font(.system(size: subSize * 0.95, weight: .regular))
+                    .foregroundStyle(.white.opacity(0.55))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.55)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 10)
+            }
+
+            if model.settings.layout.usesPrevNext, let next = model.nextCue, !next.zh.isEmpty {
+                Text(next.zh)
+                    .font(.system(size: subSize, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.22))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.55)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 12)
+            }
+
+            Spacer(minLength: 14)
+            policeList
+        }
+        .padding(.horizontal, horizontalMargin)
+        .padding(.bottom, 14)
+    }
+
+    // MARK: - 顶部状态
+
+    private var intelBar: some View {
+        HStack(spacing: 12) {
+            Circle()
+                .fill(model.phase.dotColor)
+                .frame(width: 9, height: 9)
+
+            Text(model.station.isEmpty ? model.phase.label : model.station)
+                .font(.system(size: 20, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.86))
+                .lineLimit(1)
+
+            if !model.trackTitle.isEmpty, model.trackTitle != model.station {
+                Text(model.trackTitle)
+                    .font(.system(size: 16))
+                    .foregroundStyle(.white.opacity(0.42))
+                    .lineLimit(1)
+            }
+
+            Spacer(minLength: 12)
+
+            if model.votes > 0 {
+                Text("\(model.votes) 票")
+                    .font(.system(size: 14, design: .monospaced))
+                    .foregroundStyle(.white.opacity(0.32))
+            }
+            Text("\(Int(model.matchMs))ms")
+                .font(.system(size: 14, design: .monospaced))
+                .foregroundStyle(.white.opacity(0.32))
+        }
+        .padding(.top, 16)
+        .padding(.bottom, 12)
+        .overlay(alignment: .bottom) {
+            Rectangle().fill(.white.opacity(0.08)).frame(height: 1)
+        }
+    }
+
+    // MARK: - 主字幕
+
+    private var mainLine: some View {
+        Text(mainText)
+            .font(.system(size: mainSize, weight: .bold))
+            .foregroundStyle(model.activeCue == nil ? .white.opacity(0.42) : .white)
+            .multilineTextAlignment(.center)
+            .lineLimit(1)
+            .minimumScaleFactor(0.40)
+            .shadow(color: .black.opacity(0.85), radius: 10, x: 0, y: 4)
+            .frame(maxWidth: .infinity, minHeight: mainSize * 1.1)
+            .padding(.top, 8)
+    }
+
+    private var mainText: String {
+        if let cue = model.activeCue, !cue.zh.isEmpty { return cue.zh }
+        if model.settings.language == .src, let cue = model.activeCue, !cue.src.isEmpty { return cue.src }
+        return model.statusText
+    }
+
+    // MARK: - 警用列表
+
+    private var policeList: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            ForEach(Array(model.policeLines.enumerated()), id: \.element.id) { index, line in
+                HStack(spacing: 12) {
+                    RoundedRectangle(cornerRadius: 2)
+                        .fill(amber.opacity(0.9))
+                        .frame(width: 4, height: 24)
+
+                    if !line.speaker.isEmpty {
+                        Text(line.speaker)
+                            .font(.system(size: policeSize * 0.85, weight: .semibold))
+                            .foregroundStyle(amber)
+                            .lineLimit(1)
+                    }
+
+                    Text(line.zh.isEmpty ? line.src : line.zh)
+                        .font(.system(size: policeSize, weight: .regular))
+                        .foregroundStyle(.white.opacity(0.92))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.65)
+
+                    Spacer(minLength: 0)
+                }
+                .opacity(opacity(for: line, index: index))
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .animation(.easeInOut(duration: 0.35), value: model.policeLines.count)
+    }
+
+    /// 新的最亮，旧的依次变暗；接近过期时整体淡出
+    private func opacity(for line: PoliceLine, index: Int) -> Double {
+        let base = [1.0, 0.72, 0.5][min(index, 2)]
+        let remaining = max(3, model.settings.policeRetentionSec) - line.age
+        if remaining <= 0 { return 0 }
+        return base * min(1.0, remaining / 2.0)
+    }
+
+    private func displayText(_ cue: Cue) -> String {
+        let speaker = cue.speaker.trimmingCharacters(in: .whitespacesAndNewlines)
+        if speaker.isEmpty { return cue.zh }
+        return "\(speaker)：\(cue.zh)"
+    }
+}

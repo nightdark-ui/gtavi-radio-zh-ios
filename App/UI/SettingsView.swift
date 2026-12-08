@@ -67,6 +67,32 @@ struct SettingsView: View {
                 Slider(value: $model.settings.verticalOffset, in: -240...240, step: 10)
             }
 
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Text("字号倍率")
+                    Spacer()
+                    Text(String(format: "%.0f%%", model.settings.fontScale * 100))
+                        .foregroundStyle(.secondary)
+                }
+                Slider(value: $model.settings.fontScale, in: 0.8...1.4, step: 0.05)
+                Text("基准：主字幕 132pt · 路人 54pt · 上下句 38pt")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Text("警用保留")
+                    Spacer()
+                    Text("\(Int(model.settings.policeRetentionSec)) 秒")
+                        .foregroundStyle(.secondary)
+                }
+                Slider(value: $model.settings.policeRetentionSec, in: 5...30, step: 1)
+                Text("新播报淡入后保留多久；期间有新播报会重新计时")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+
             VStack(alignment: .leading, spacing: 10) {
                 Text("预览").font(.caption).foregroundStyle(.secondary)
                 Text("这颗星球上没人能拦得住我们。")

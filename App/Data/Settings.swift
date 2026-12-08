@@ -12,6 +12,29 @@ enum LanguageMode: String, Codable, CaseIterable, Identifiable {
     }
 }
 
+/// 屏幕布局：iPad 当副屏独立看字幕，所以默认是"巨幕大字"
+enum LayoutPreset: String, Codable, CaseIterable, Identifiable {
+    case giant        // E1：主字幕 132pt + 上下句 + 路人 + 警用淡入
+    case giantNoPrev  // E1s：去掉上下句，字最大
+    case split        // F：上下分区
+    case rails        // E3：右侧警用栏
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .giant: return "巨幕（E1）"
+        case .giantNoPrev: return "极简（E1s）"
+        case .split: return "上下分区（F）"
+        case .rails: return "右侧栏（E3）"
+        }
+    }
+    var usesPrevNext: Bool {
+        switch self {
+        case .giant, .split, .rails: return true
+        case .giantNoPrev: return false
+        }
+    }
+}
+
 /// 一档灵敏度对应的引擎参数
 struct SensitivityProfile {
     var engine: Int32      // 0=标准 1=均衡 2=极限
@@ -27,6 +50,13 @@ struct Settings: Codable, Equatable {
     var fontSize: Double = 0
     /// 字幕整体上下微调（pt）
     var verticalOffset: Double = 0
+
+    /// 屏幕布局
+    var layout: LayoutPreset = .giant
+    /// 全局字号倍率 0.8–1.4（相对布局基准字号）
+    var fontScale: Double = 1.0
+    /// 警用播报保留秒数（最后一条过期后淡出）
+    var policeRetentionSec: Double = 10
 
     var micGain: Double = 3.5
     var silenceDb: Double = -78
@@ -84,7 +114,7 @@ struct Settings: Codable, Equatable {
     // MARK: - 兼容旧版本存储（新字段缺省时不能整份丢弃）
 
     enum CodingKeys: String, CodingKey {
-        case language, fontSize, verticalOffset, micGain, silenceDb
+        case language, fontSize, verticalOffset, layout, fontScale, policeRetentionSec, micGain, silenceDb
         case sensitivity, useCustomTuning, customMinVotes, customMargin, customIntervalMs
         case syncOffsetMs, enableRadio, enableMusic, enableNpc, enablePolice
         case showDebugInSettings
@@ -98,6 +128,9 @@ struct Settings: Codable, Equatable {
         language = try container.decodeIfPresent(LanguageMode.self, forKey: .language) ?? defaults.language
         fontSize = try container.decodeIfPresent(Double.self, forKey: .fontSize) ?? defaults.fontSize
         verticalOffset = try container.decodeIfPresent(Double.self, forKey: .verticalOffset) ?? defaults.verticalOffset
+        layout = try container.decodeIfPresent(LayoutPreset.self, forKey: .layout) ?? defaults.layout
+        fontScale = try container.decodeIfPresent(Double.self, forKey: .fontScale) ?? defaults.fontScale
+        policeRetentionSec = try container.decodeIfPresent(Double.self, forKey: .policeRetentionSec) ?? defaults.policeRetentionSec
         micGain = try container.decodeIfPresent(Double.self, forKey: .micGain) ?? defaults.micGain
         silenceDb = try container.decodeIfPresent(Double.self, forKey: .silenceDb) ?? defaults.silenceDb
         sensitivity = try container.decodeIfPresent(Int.self, forKey: .sensitivity) ?? defaults.sensitivity

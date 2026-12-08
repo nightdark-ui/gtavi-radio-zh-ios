@@ -34,6 +34,18 @@ extension EnginePhase {
     var isRunning: Bool { self == .searching || self == .switching || self == .locked || self == .lost }
 }
 
+/// 一条警用播报（淡入后在屏上保留若干秒）
+struct PoliceLine: Identifiable {
+    let id = UUID()
+    let track: Int
+    let speaker: String
+    let zh: String
+    let src: String
+    let at: TimeInterval
+
+    var age: TimeInterval { ProcessInfo.processInfo.systemUptime - at }
+}
+
 /// 会话/线程编排。刻意不标 @MainActor：音频线程与 step 队列都要直接访问，
 /// 所有 @Published 写入统一在主线程完成。
 final class AppModel: ObservableObject {
@@ -75,6 +87,12 @@ final class AppModel: ObservableObject {
     @Published var policeHits = 0
     @Published var inputName = "内置麦克风"
 
+    // 多区域显示（E1）
+    @Published var npcCue: Cue?
+    @Published var prevCue: Cue?
+    @Published var nextCue: Cue?
+    @Published var policeLines: [PoliceLine] = []
+
     // 警用扩展包
     @Published var policeInstalled = false
     @Published var policeTracks = 0
@@ -105,6 +123,18 @@ final class AppModel: ObservableObject {
     private var currentLib = -1
     private var currentTrack = -1
     private var cueToken = 0
+
+    // 前景 NPC 轨
+    private var npcLib = -1
+    private var npcTrackN = -1
+    private var npcCues: [Cue] = []
+    private var npcPos: Double = 0
+    private var npcStamp: TimeInterval = 0
+    private var npcToken = 0
+
+    // 警用缓冲
+    private var policeCueCache: [Int: Cue] = [:]
+    private var policeLoading: Set<Int> = []
 
     init() {
         settings = SettingsStore.load()
@@ -314,14 +344,37 @@ final class AppModel: ObservableObject {
         if phase != .error { phase = newPhase }
 
         if newPhase == .locked, r.trackN > 0 {
-            if r.libIndex != currentLib || r.trackN != currentTrack {
-                currentLib = r.libIndex
-                currentTrack = r.trackN
-                loadCues(lib: r.libIndex, track: r.trackN, pos: r.pos)
+            let foreground = (r.activeDomain == 1)
+
+            // 前景：NPC 走独立行；警用走滚动缓冲
+            if foreground {
+                if r.libIndex == core.policeLibIndex {
+                    appendPoliceLine(r)
+                } else {
+                    ensureNPCTrack(lib: r.libIndex, track: r.trackN, pos: r.pos)
+                }
+            } else {
+                npcCue = nil
+                npcLib = -1
+                npcTrackN = -1
+                npcCues = []
             }
-            if abs(r.pos - lastPos) > 1e-4 {
-                lastPos = r.pos
-                lastStamp = ProcessInfo.processInfo.systemUptime
+
+            // 主区：前景活跃时显示背景电台，否则显示当前域
+            let mainLib = foreground ? r.bgLibIndex : r.libIndex
+            let mainTrack = foreground ? r.bgTrackN : r.trackN
+            let mainPos = foreground ? r.bgPos : r.pos
+
+            if mainTrack > 0 {
+                if mainLib != currentLib || mainTrack != currentTrack {
+                    currentLib = mainLib
+                    currentTrack = mainTrack
+                    loadCues(lib: mainLib, track: mainTrack, pos: mainPos)
+                }
+                if abs(mainPos - lastPos) > 1e-4 {
+                    lastPos = mainPos
+                    lastStamp = ProcessInfo.processInfo.systemUptime
+                }
             }
         } else if newPhase == .searching || newPhase == .lost {
             if currentLib >= 0 {
@@ -331,6 +384,10 @@ final class AppModel: ObservableObject {
                 activeIndex = -1
                 station = ""
                 trackTitle = ""
+                prevCue = nil
+                nextCue = nil
+                npcCue = nil
+                policeLines = []
             }
         }
     }
@@ -351,6 +408,8 @@ final class AppModel: ObservableObject {
                 self.trackTitle = info?.title ?? ""
                 self.cues = list
                 self.activeIndex = -1
+                self.prevCue = nil
+                self.nextCue = nil
                 self.lastPos = pos
                 self.lastStamp = ProcessInfo.processInfo.systemUptime
                 self.monoLib = -1
@@ -360,25 +419,102 @@ final class AppModel: ObservableObject {
         }
     }
 
-    private func tick() {
-        guard phase == .locked, !cues.isEmpty else { return }
-        let now = ProcessInfo.processInfo.systemUptime
-        var pos = lastPos + (now - lastStamp) + settings.syncOffsetMs / 1000.0
+    private func ensureNPCTrack(lib: Int, track: Int, pos: Double) {
+        if lib == npcLib && track == npcTrackN { return }
+        npcLib = lib
+        npcTrackN = track
+        npcCues = []
+        npcCue = nil
+        npcToken += 1
+        let token = npcToken
+        guard let store = core.store(at: lib) else { return }
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let list = store.cues(n: track)
+            DispatchQueue.main.async {
+                guard let self, token == self.npcToken else { return }
+                self.npcCues = list
+                self.npcPos = pos
+                self.npcStamp = ProcessInfo.processInfo.systemUptime
+                self.npcCue = Self.cueAt(list, pos: pos)
+            }
+        }
+    }
 
-        if currentLib == monoLib && currentTrack == monoTrack {
-            if pos < monoPos && monoPos - pos < 1.5 {
-                pos = monoPos
-            } else if pos > monoPos {
+    private func appendPoliceLine(_ r: StepResult) {
+        let track = r.trackN
+        if let last = policeLines.first, last.track == track { return }
+        if let cached = policeCueCache[track] {
+            insertPoliceLine(track: track, cue: cached)
+            return
+        }
+        guard !policeLoading.contains(track), let store = core.store(at: r.libIndex) else { return }
+        policeLoading.insert(track)
+        let pos = r.pos
+        let fallback = Cue(id: track, start: pos, end: pos + 3, src: "", zh: "", speaker: "")
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let list = store.cues(n: track)
+            let cue = Self.cueAt(list, pos: pos) ?? list.first ?? fallback
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.policeLoading.remove(track)
+                if self.policeCueCache.count > 400 { self.policeCueCache.removeAll() }
+                self.policeCueCache[track] = cue
+                self.insertPoliceLine(track: track, cue: cue)
+            }
+        }
+    }
+
+    private func insertPoliceLine(track: Int, cue: Cue) {
+        if let last = policeLines.first, last.track == track { return }
+        let line = PoliceLine(track: track,
+                              speaker: cue.speaker,
+                              zh: cue.zh,
+                              src: cue.src,
+                              at: ProcessInfo.processInfo.systemUptime)
+        policeLines.insert(line, at: 0)
+        if policeLines.count > 3 { policeLines.removeLast(policeLines.count - 3) }
+    }
+
+    private func prunePoliceLines() {
+        guard !policeLines.isEmpty else { return }
+        let now = ProcessInfo.processInfo.systemUptime
+        let keep = max(3, settings.policeRetentionSec)
+        let filtered = policeLines.filter { now - $0.at <= keep + 3.0 }
+        if filtered.count != policeLines.count { policeLines = filtered }
+    }
+
+    private func tick() {
+        guard phase == .locked else { return }
+        let now = ProcessInfo.processInfo.systemUptime
+
+        if !cues.isEmpty {
+            var pos = lastPos + (now - lastStamp) + settings.syncOffsetMs / 1000.0
+            if currentLib == monoLib && currentTrack == monoTrack {
+                if pos < monoPos && monoPos - pos < 1.5 {
+                    pos = monoPos
+                } else if pos > monoPos {
+                    monoPos = pos
+                }
+            } else {
+                monoLib = currentLib
+                monoTrack = currentTrack
                 monoPos = pos
             }
-        } else {
-            monoLib = currentLib
-            monoTrack = currentTrack
-            monoPos = pos
+            let index = Self.activeCueIndex(cues, pos: pos)
+            if index != activeIndex {
+                activeIndex = index
+                prevCue = index > 0 ? cues[index - 1] : nil
+                nextCue = (index >= 0 && index + 1 < cues.count) ? cues[index + 1] : nil
+            }
         }
 
-        let index = Self.activeCueIndex(cues, pos: pos)
-        if index != activeIndex { activeIndex = index }
+        if npcTrackN > 0, !npcCues.isEmpty {
+            let pos = npcPos + (now - npcStamp)
+            let cue = Self.cueAt(npcCues, pos: pos)
+            if cue != npcCue { npcCue = cue }
+        }
+
+        prunePoliceLines()
     }
 
     // MARK: - 音频中断/路由变化
@@ -555,8 +691,19 @@ final class AppModel: ObservableObject {
         return info.title
     }
 
-    static func activeCueIndex(_ cues: [Cue], pos: Double) -> Int {
-        guard !cues.isEmpty else { return -1 }
+    /// 当前主区字幕（UI 用）
+    var activeCue: Cue? {
+        guard activeIndex >= 0, activeIndex < cues.count else { return nil }
+        return cues[activeIndex]
+    }
+
+    static func cueAt(_ cues: [Cue], pos: Double) -> Cue? {        let idx = activeCueIndex(cues, pos: pos)
+        guard idx >= 0 else { return nil }
+        let cue = cues[idx]
+        return pos < cue.end ? cue : nil
+    }
+
+    static func activeCueIndex(_ cues: [Cue], pos: Double) -> Int {        guard !cues.isEmpty else { return -1 }
         var low = 0
         var high = cues.count - 1
         var candidate = -1
