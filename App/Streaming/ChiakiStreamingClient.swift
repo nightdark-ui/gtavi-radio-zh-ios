@@ -42,6 +42,14 @@ protocol StreamingAudioSource: AnyObject {
 
 // MARK: - 主机发现
 
+private var gsEventSink: ((String) -> Void)?
+
+private func gsEventTrampoline(_ type: Int32, _ text: UnsafePointer<CChar>?, _ user: UnsafeMutableRawPointer?) {
+    let message = text.map { String(cString: $0) } ?? "事件 \(type)"
+    let sink = gsEventSink
+    DispatchQueue.main.async { sink?(message) }
+}
+
 private let hostLock = NSLock()
 private var hostSink: [DiscoveredHost] = []
 
@@ -87,29 +95,17 @@ final class ChiakiStreamingClient: StreamingAudioSource {
 
     // MARK: - 会话
 
-    private static let eventLock = NSLock()
-    private static var eventSink: ((String) -> Void)?
-
-    private static func trampoline(_ type: Int32, _ text: UnsafePointer<CChar>?, _ user: UnsafeMutableRawPointer?) {
-        let message = text.map { String(cString: $0) } ?? "事件 \(type)"
-        eventLock.lock()
-        let sink = eventSink
-        eventLock.unlock()
-        DispatchQueue.main.async { sink?(message) }
-    }
 
     /// 建立会话（registKey 为十六进制字符串，可从 PC 版 chiaki 配置读取）
     @discardableResult
     static func connect(host: String, registKey: String, psnAccountId: String, ps5: Bool,
                         onEvent: @escaping (String) -> Void) -> Int32 {
         guard isLinked else { return -1 }
-        eventLock.lock()
-        eventSink = onEvent
-        eventLock.unlock()
+        gsEventSink = onEvent
         return host.withCString { h in
             registKey.withCString { k in
                 psnAccountId.withCString { a in
-                    gs_chiaki_connect(h, k, a, ps5 ? 1 : 0, trampoline, nil)
+                    gs_chiaki_connect(h, k, a, ps5 ? 1 : 0, gsEventTrampoline, nil)
                 }
             }
         }
