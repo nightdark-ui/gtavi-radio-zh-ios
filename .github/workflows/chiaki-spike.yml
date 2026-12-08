@@ -104,6 +104,13 @@ jobs:
             -DCMAKE_FIND_ROOT_PATH_MODE_PACKAGE=ONLY \
             2>&1 | grep -E "Error|error|Could NOT find|Found|disabled|enabled" | tail -60
 
+
+      - name: Build chiaki-lib
+        continue-on-error: true
+        run: |
+          cd vendor/chiaki-ng
+          cmake --build build-ios --target chiaki-lib -j4 2>&1 | tail -60
+
       - name: Save diagnostics
         if: always()
         run: |
