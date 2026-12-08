@@ -448,7 +448,7 @@ final class AppModel: ObservableObject {
                 self.npcCues = list
                 self.npcPos = pos
                 self.npcStamp = ProcessInfo.processInfo.systemUptime
-                self.npcCue = Self.cueAt(list, pos: pos)
+                self.npcCue = Self.nearestCue(list, pos: pos)
             }
         }
     }
@@ -505,7 +505,7 @@ final class AppModel: ObservableObject {
     }
 
     private func tick() {
-        guard phase == .locked else { return }
+        guard phase == .locked || phase == .switching else { return }
         let now = ProcessInfo.processInfo.systemUptime
 
         if !cues.isEmpty {
@@ -536,7 +536,7 @@ final class AppModel: ObservableObject {
 
         if npcTrackN > 0, !npcCues.isEmpty {
             let pos = npcPos + (now - npcStamp)
-            let cue = Self.cueAt(npcCues, pos: pos)
+            let cue = Self.nearestCue(npcCues, pos: pos)
             if cue != npcCue { npcCue = cue }
         }
 
@@ -739,13 +739,26 @@ final class AppModel: ObservableObject {
     /// 屏幕上实际要显示的那一句：锁定状态下即使还没到第一句，也显示最近一句，避免常驻“监听中”
     var displayCue: Cue? {
         if let cue = activeCue { return cue }
+        if let npc = npcCue { return npc }
         if phase == .locked, !cues.isEmpty { return cues[0] }
         return nil
+    }
+
+    /// 主区是否已经在显示 NPC（此时不再单独渲染 NPC 那一行，避免重复）
+    var mainIsNpc: Bool {
+        activeCue == nil && npcCue != nil
     }
 
     var displaySource: String? {
         guard let src = displayCue?.src, !src.isEmpty else { return nil }
         return src
+    }
+
+    /// 宽松取句：只判断"已开始"，不要求还在句内（NPC 短句经常刚好越过句末）
+    static func nearestCue(_ cues: [Cue], pos: Double) -> Cue? {
+        let idx = activeCueIndex(cues, pos: pos)
+        guard idx >= 0 else { return cues.first }
+        return cues[idx]
     }
 
     static func cueAt(_ cues: [Cue], pos: Double) -> Cue? {        let idx = activeCueIndex(cues, pos: pos)

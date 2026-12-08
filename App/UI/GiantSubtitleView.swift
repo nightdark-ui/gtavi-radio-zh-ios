@@ -88,14 +88,25 @@ struct GiantSubtitleView: View {
 
     private var subtitleBlock: some View {
         VStack(spacing: 0) {
-            if let npc = model.npcCue, !npc.zh.isEmpty {
-                Text(displayText(npc))
-                    .font(.system(size: npcSize, weight: .regular))
-                    .foregroundStyle(.white.opacity(0.82))
-                    .multilineTextAlignment(.center)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.55)
-                    .frame(maxWidth: .infinity)
+            if let npc = model.npcCue, !npc.zh.isEmpty, !model.mainIsNpc {
+                VStack(spacing: npcSize * 0.12) {
+                    Text(displayText(npc))
+                        .font(.system(size: npcSize, weight: .regular))
+                        .foregroundStyle(.white.opacity(0.86))
+                        .multilineTextAlignment(.center)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.55)
+                        .frame(maxWidth: .infinity)
+                    if model.settings.language != .zh, !npc.src.isEmpty {
+                        Text(npc.src)
+                            .font(.system(size: npcSize * 0.52, weight: .regular))
+                            .foregroundStyle(.white.opacity(0.45))
+                            .multilineTextAlignment(.center)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
+                            .frame(maxWidth: .infinity)
+                    }
+                }
             }
 
             if model.settings.layout.usesPrevNext, let prev = model.prevCue, !prev.zh.isEmpty {
