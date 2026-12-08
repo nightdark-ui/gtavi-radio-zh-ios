@@ -15,6 +15,9 @@ final class AudioCapture {
 
     private(set) var tapRate: Double = 0
     private(set) var isRunning = false
+    private(set) var lastStartTime: TimeInterval = 0
+
+    var engineRunning: Bool { engine.isRunning }
 
     // MARK: - 会话
 
@@ -59,7 +62,19 @@ final class AudioCapture {
         engine.prepare()
         try engine.start()
         isRunning = true
+        lastStartTime = ProcessInfo.processInfo.systemUptime
         return tapRate
+    }
+
+    /// 只重启引擎与 tap，**不解激活 AVAudioSession**。
+    /// 解/复 session 会再次触发 configurationChange / routeChange，把自己打成重启死循环。
+    @discardableResult
+    func restartTap() throws -> Double {
+        if engine.isRunning { engine.stop() }
+        engine.reset()
+        if tapInstalled { removeTap() }
+        isRunning = false
+        return try startTapping()
     }
 
     func stop() {

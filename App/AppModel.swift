@@ -69,6 +69,8 @@ final class AppModel: ObservableObject {
     @Published var micDenied = false
     @Published var debugReport = ""
     @Published var isRunning = false
+    @Published var sessionBuilds = 0
+    @Published var tapRestarts = 0
 
     // 警用扩展包
     @Published var policeInstalled = false
@@ -88,6 +90,8 @@ final class AppModel: ObservableObject {
     private let stepQueue = DispatchQueue(label: "gs.step", qos: .userInitiated)
     private var ticks = 0
     private var restartToken = 0
+    private var restarting = false
+    private var lastRestartAt: TimeInterval = -1000
     private var observers: [NSObjectProtocol] = []
 
     private var lastPos: Double = 0
@@ -177,6 +181,7 @@ final class AppModel: ObservableObject {
             statusText = "识别会话创建失败"
             return
         }
+        sessionBuilds += 1
         applySettings()
 
         capture.onFrames = { [weak self] ptr, frames in
@@ -378,12 +383,27 @@ final class AppModel: ObservableObject {
             self?.handleInterruption(note)
         })
         observers.append(center.addObserver(forName: AVAudioSession.routeChangeNotification,
-                                            object: nil, queue: .main) { [weak self] _ in
-            self?.scheduleRestart(after: 0.9)
+                                            object: nil, queue: .main) { [weak self] note in
+            guard let self else { return }
+            guard let raw = note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
+                  let reason = AVAudioSession.RouteChangeReason(rawValue: raw) else { return }
+            switch reason {
+            case .newDeviceAvailable, .oldDeviceUnavailable, .routeConfigurationChange,
+                 .noSuitableRouteForCategory:
+                self.scheduleRestart(after: 1.0)
+            default:
+                // .categoryChange / .override / .wakeFromSleep 等常由我们自己激活 session 触发，
+                // 这里必须忽略，否则会和 restart 互相触发形成死循环
+                break
+            }
         })
         observers.append(center.addObserver(forName: .AVAudioEngineConfigurationChange,
                                             object: nil, queue: .main) { [weak self] _ in
-            self?.scheduleRestart(after: 0.6)
+            guard let self else { return }
+            // 引擎自己停了（真出问题）才恢复；运行中由我们自己 start 引起的变更不要理
+            if !self.capture.engineRunning {
+                self.scheduleRestart(after: 1.2)
+            }
         })
         observers.append(center.addObserver(forName: AVAudioSession.mediaServicesWereResetNotification,
                                             object: nil, queue: .main) { [weak self] _ in
@@ -410,7 +430,11 @@ final class AppModel: ObservableObject {
     }
 
     private func scheduleRestart(after delay: Double) {
-        guard started else { return }
+        guard started, !restarting else { return }
+        let now = ProcessInfo.processInfo.systemUptime
+        // 冷却 3 秒：任何通知风暴都只允许一次恢复
+        guard now - lastRestartAt > 3.0 else { return }
+        lastRestartAt = now
         restartToken += 1
         let token = restartToken
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
@@ -420,18 +444,20 @@ final class AppModel: ObservableObject {
     }
 
     private func restartAudio() {
-        guard started else { return }
+        guard started, !restarting else { return }
+        restarting = true
+        defer { restarting = false }
+
         stopTimers()
-        capture.stop()
         do {
-            let rate = try capture.activateSession()
+            // 只重建引擎 tap，不动 AVAudioSession（避免 configurationChange 自激）
+            let rate = try capture.restartTap()
+            tapRestarts += 1
             if core.sampleRate == 0 || abs(core.sampleRate - rate) > 1 {
                 _ = core.makeSession(rate: rate, channels: 1)
+                sessionBuilds += 1
                 applySettings()
-            } else {
-                core.reset()
             }
-            _ = try capture.startTapping()
             isRunning = true
             phase = .searching
             statusText = "监听中"

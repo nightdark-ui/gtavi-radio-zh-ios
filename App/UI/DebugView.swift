@@ -58,6 +58,10 @@ struct DebugView: View {
                 metric("步进 EMA", "\(Int(model.stepEmaMs)) ms")
                 metric("降频档", "L\(model.throttle)")
             }
+            GridRow {
+                metric("会话重建", "\(model.sessionBuilds) 次")
+                metric("tap 重启", "\(model.tapRestarts) 次")
+            }
         }
         .font(.system(size: 13))
     }
