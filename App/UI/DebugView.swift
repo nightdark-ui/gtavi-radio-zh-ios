@@ -66,6 +66,22 @@ struct DebugView: View {
                 metric("警用库", model.policeStatus)
                 metric("警用命中", "\(model.policeHits) 次")
             }
+            HStack {
+                Button(model.discovering ? "扫描中…" : "扫描局域网主机") { model.scanHosts() }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(model.discovering)
+                Spacer()
+                Text("\(model.discoveredHosts.count) 台")
+                    .foregroundStyle(.secondary)
+            }
+            ForEach(model.discoveredHosts) { host in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(host.name.isEmpty ? host.id : host.name)
+                    Text("\(host.address) · \(host.isPS5 ? "PS5" : "PS4") · \(host.stateText)")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
             GridRow {
                 metric("版本", model.appVersion)
                 metric("警情包", model.hudPackReady ? "已加载" : "缺失")

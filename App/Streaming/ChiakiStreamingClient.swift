@@ -4,9 +4,6 @@ import Foundation
 ///
 /// 设计：识别引擎只认「交错 Float32 音频块」这一种输入，
 /// 所以麦克风与串流是两条并列的音频源，切换时不改动引擎侧代码。
-///
-/// 当前状态：协议层（chiaki-ng lib）尚未链入，这里保留接口与状态机，
-/// 便于后续逐步替换内置实现而不影响 App 其它部分。
 enum StreamingPhase: String {
     case unavailable = "未接入"
     case idle = "待连接"
@@ -17,6 +14,24 @@ enum StreamingPhase: String {
     case failed = "失败"
 }
 
+/// 局域网发现的 PS5/PS4
+struct DiscoveredHost: Identifiable, Equatable {
+    let id: String
+    let name: String
+    let address: String
+    let isPS5: Bool
+    let state: Int32
+    let appName: String
+
+    var stateText: String {
+        switch state {
+        case 1: return "已就绪"
+        case 2: return "待机"
+        default: return "未知"
+        }
+    }
+}
+
 protocol StreamingAudioSource: AnyObject {
     /// 串流音频回调：交错 Float32（立体声 → 内部下混为单声道交给引擎）
     var onFrames: ((UnsafePointer<Float>, Int) -> Void)? { get set }
@@ -25,13 +40,50 @@ protocol StreamingAudioSource: AnyObject {
     func stop()
 }
 
-/// 占位实现：真正接入 chiaki-ng 之前，UI 显示「未接入」。
+// MARK: - 主机发现
+
+private let hostLock = NSLock()
+private var hostSink: [DiscoveredHost] = []
+
+private func gsHostTrampoline(_ host: UnsafePointer<gs_discovered_host>?, _ user: UnsafeMutableRawPointer?) {
+    guard let host = host?.pointee else { return }
+    func text(_ ptr: UnsafePointer<CChar>?) -> String {
+        guard let ptr else { return "" }
+        return String(cString: ptr)
+    }
+    let item = DiscoveredHost(id: text(host.host_id),
+                              name: text(host.host_name),
+                              address: text(host.host_addr),
+                              isPS5: host.is_ps5 != 0,
+                              state: host.state,
+                              appName: text(host.app_name))
+    hostLock.lock()
+    if !hostSink.contains(where: { $0.id == item.id }) {
+        hostSink.append(item)
+    }
+    hostLock.unlock()
+}
+
+/// 占位实现：真正接入流之前，UI 显示链接状态与可发现主机。
 final class ChiakiStreamingClient: StreamingAudioSource {
     var onFrames: ((UnsafePointer<Float>, Int) -> Void)?
     private(set) var phase: StreamingPhase = .unavailable
 
-    /// 依赖链是否已经编进 App（P4 阶段推进时会变成 true）
+    /// chiaki 库是否已经链进 App（真机为 true）
     static var isLinked: Bool { gs_chiaki_linked() == 1 }
+
+    /// 局域网搜索主机（阻塞调用，需在后台队列执行）
+    static func discover(timeoutMs: Int32 = 3_000) -> [DiscoveredHost] {
+        guard isLinked else { return [] }
+        hostLock.lock()
+        hostSink.removeAll()
+        hostLock.unlock()
+        _ = gs_chiaki_discover(timeoutMs, gsHostTrampoline, nil)
+        hostLock.lock()
+        let result = hostSink
+        hostLock.unlock()
+        return result
+    }
 
     func start() { phase = .unavailable }
     func stop() { phase = .unavailable }

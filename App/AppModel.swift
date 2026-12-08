@@ -96,6 +96,8 @@ final class AppModel: ObservableObject {
     @Published var hudLine1 = ""
     @Published var hudLine2 = ""
     @Published var hudRows: [HUDRow] = []
+    @Published var discoveredHosts: [DiscoveredHost] = []
+    @Published var discovering = false
     @Published var appVersion: String = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "?"
     @Published var hudPackReady = false
     @Published var mainProgress: Double = 0
@@ -731,6 +733,19 @@ final class AppModel: ObservableObject {
         if !info.stationZh.isEmpty { return info.stationZh }
         if !info.stationEn.isEmpty { return info.stationEn }
         return info.title
+    }
+
+    /// 扫描局域网上的 PS5/PS4（P4 串流第一步）
+    func scanHosts() {
+        guard !discovering else { return }
+        discovering = true
+        DispatchQueue.global(qos: .userInitiated).async {
+            let hosts = ChiakiStreamingClient.discover(timeoutMs: 3_000)
+            DispatchQueue.main.async {
+                self.discoveredHosts = hosts
+                self.discovering = false
+            }
+        }
     }
 
     /// 当前主区是否是音乐库（决定是否显示歌词进度条）
