@@ -1,40 +1,56 @@
 name: Chiaki Spike (P4)
 
-# 目的：探测 chiaki-ng 的 C 库能否交叉编译到 iOS（音频-only 子集）
-# 只产出日志和诊断，不影响 App 的正式构建。
+# P4 探针：验证 chiaki-ng 在 iOS 上的可编译子集。
+# 每轮把上一个缺口补掉，并把新的失败点记录到 artifact。
 
 on:
   workflow_dispatch:
   push:
     paths:
       - ".github/workflows/chiaki-spike.yml"
-      - "scripts/fetch_chiaki.sh"
 
 jobs:
   probe:
     runs-on: macos-15-intel
-    timeout-minutes: 40
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
 
-      - name: Show toolchain
+      - name: Toolchain
         run: |
-          xcodebuild -version
-          cmake --version
-          clang --version
+          xcodebuild -version | head -2
+          cmake --version | head -1
+          git --version
 
-      - name: Fetch chiaki-ng
-        run: bash scripts/fetch_chiaki.sh
+      - name: Install protoc
+        run: brew install protobuf pkg-config >/dev/null 2>&1 || true
+        continue-on-error: true
 
-      - name: Inventory dependencies
+      - name: Clone chiaki-ng with submodules
         run: |
-          cd vendor/chiaki-ng
-          echo "=== top ==="; ls
-          echo "=== third-party / submodules ==="; cat .gitmodules || true
-          echo "=== includes used by lib ==="
-          grep -rhoE '#include <(openssl|mbedtls|libav|opus|nanopb|jerasure|miniupnpc|speex|curl)[^>]*>' lib/ | sort -u | head -50 || true
+          git clone --depth 1 --recursive --shallow-submodules \
+            https://github.com/chiaki-ng/chiaki-ng.git vendor/chiaki-ng 2>&1 | tail -5
+          du -sh vendor/chiaki-ng
+          ls vendor/chiaki-ng/third-party | head -20
 
-      - name: Configure for iOS (best effort)
+      - name: Build opus for iOS (proves cross toolchain)
+        continue-on-error: true
+        run: |
+          set -e
+          curl -fL -o /tmp/opus.tar.gz https://downloads.xiph.org/releases/opus/opus-1.5.2.tar.gz
+          mkdir -p /tmp/opus && tar -xzf /tmp/opus.tar.gz -C /tmp/opus --strip-components=1
+          cd /tmp/opus
+          cmake -B build-ios -S . \
+            -DCMAKE_SYSTEM_NAME=iOS \
+            -DCMAKE_OSX_SYSROOT=iphoneos \
+            -DCMAKE_OSX_ARCHITECTURES=arm64 \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=17.0 \
+            -DOPUS_BUILD_PROGRAMS=OFF -DOPUS_BUILD_TESTING=OFF \
+            -DBUILD_SHARED_LIBS=OFF 2>&1 | tail -5
+          cmake --build build-ios -j4 2>&1 | tail -5
+          find build-ios -name "libopus.a" -exec ls -lh {} \;
+
+      - name: Configure chiaki for iOS
         continue-on-error: true
         run: |
           cd vendor/chiaki-ng
@@ -49,17 +65,20 @@ jobs:
             -DCHIAKI_ENABLE_CLI=OFF \
             -DCHIAKI_ENABLE_GUI=OFF \
             -DCHIAKI_ENABLE_TESTS=OFF \
-            2>&1 | tail -60
+            -DCHIAKI_ENABLE_STEAM_SHORTCUT=OFF \
+            2>&1 | grep -E "Error|error|Could NOT find|Found|disabled|enabled" | tail -60
 
-      - name: Try build target chiaki
-        continue-on-error: true
-        run: |
-          cd vendor/chiaki-ng
-          cmake --build build-ios --target chiaki -j4 2>&1 | tail -80
-
-      - name: Report artifacts
+      - name: Save diagnostics
         if: always()
         run: |
-          cd vendor/chiaki-ng
-          find build-ios -name "*.a" -o -name "*.framework" 2>/dev/null | head -20 || true
-          ls -la build-ios 2>/dev/null | head -20 || true
+          mkdir -p diag
+          cd vendor/chiaki-ng 2>/dev/null && cat build-ios/CMakeFiles/CMakeOutput.log > ../../diag/cmake-output.log 2>/dev/null || true
+          cd ../..
+          ls vendor/chiaki-ng/third-party > diag/third-party.txt 2>/dev/null || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: chiaki-spike-${{ github.run_number }}
+          path: diag
+          retention-days: 3
