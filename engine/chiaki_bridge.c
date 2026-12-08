@@ -11,6 +11,7 @@
 #include <chiaki/log.h>
 #include <chiaki/discovery.h>
 #include <chiaki/audio.h>
+#include <chiaki/audioreceiver.h>
 
 static ChiakiLog gs_log;
 static ChiakiSession gs_session;
@@ -25,12 +26,9 @@ static volatile int gs_audio_rate = 0;
 static volatile int gs_audio_bits = 0;
 static volatile int gs_audio_last = 0;
 
-static void gs_audio_frame_cb(uint8_t *buf, size_t buf_size, ChiakiAudioHeader *header, void *user)
+static void gs_audio_header_cb(ChiakiAudioHeader *header, void *user)
 {
-    (void)buf;
     (void)user;
-    gs_audio_frames++;
-    gs_audio_last = (int)buf_size;
     if (header) {
         gs_audio_channels = header->channels;
         gs_audio_rate = (int)header->rate;
@@ -38,7 +36,16 @@ static void gs_audio_frame_cb(uint8_t *buf, size_t buf_size, ChiakiAudioHeader *
     }
 }
 
-static void gs_event_cb(ChiakiEvent *event, void *user)
+/* buf 里是 Opus 编码帧 */
+static void gs_audio_frame_cb(uint8_t *buf, size_t buf_size, void *user)
+{
+    (void)buf;
+    (void)user;
+    gs_audio_frames++;
+    gs_audio_last = (int)buf_size;
+}
+
+static void gs_session_event_cb(ChiakiEvent *event, void *user)
 {
     (void)user;
     if (!event || !gs_ev) {
@@ -202,12 +209,13 @@ int gs_chiaki_connect(const char *host, const char *regist_key_hex,
     gs_ev = cb;
     gs_ev_user = user;
     if (cb) {
-        chiaki_session_set_event_cb(&gs_session, gs_event_cb, NULL);
+        chiaki_session_set_event_cb(&gs_session, gs_session_event_cb, NULL);
     }
 
     ChiakiAudioSink sink;
     memset(&sink, 0, sizeof(sink));
-    sink.frame = gs_audio_frame_cb;
+    sink.header_cb = gs_audio_header_cb;
+    sink.frame_cb = gs_audio_frame_cb;
     gs_audio_frames = 0;
     gs_audio_channels = 0;
     gs_audio_rate = 0;
