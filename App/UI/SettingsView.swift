@@ -326,6 +326,13 @@ struct SettingsView: View {
                 }
             }
             HStack {
+                Text("版本")
+                Spacer()
+                Text(model.appVersion + (model.hudPackReady ? " · 警情包已加载" : " · 警情包缺失"))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            HStack {
                 Text("警用库")
                 Spacer()
                 Text(model.policeStatus)

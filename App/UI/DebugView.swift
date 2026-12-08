@@ -67,6 +67,14 @@ struct DebugView: View {
                 metric("警用命中", "\(model.policeHits) 次")
             }
             GridRow {
+                metric("版本", model.appVersion)
+                metric("警情包", model.hudPackReady ? "已加载" : "缺失")
+            }
+            GridRow {
+                metric("警情字段", "\(model.hudRows.count) 项")
+                metric("输入源", model.inputName)
+            }
+            GridRow {
                 metric("输入源", model.inputName)
                 metric("采音", "\(model.effChannels)/\(model.physChannels) ch")
             }

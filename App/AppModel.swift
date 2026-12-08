@@ -95,6 +95,8 @@ final class AppModel: ObservableObject {
     @Published var hudLine1 = ""
     @Published var hudLine2 = ""
     @Published var hudRows: [HUDRow] = []
+    @Published var appVersion: String = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "?"
+    @Published var hudPackReady = false
     @Published var mainProgress: Double = 0
 
     // 警用扩展包
@@ -166,6 +168,10 @@ final class AppModel: ObservableObject {
         guard !started else { return }
         started = true
         UIApplication.shared.isIdleTimerDisabled = true
+        if let dir = Bundle.main.url(forResource: "hud", withExtension: nil) {
+            hudPackReady = FileManager.default.fileExists(
+                atPath: dir.appendingPathComponent("police-hud-pack.sqlite").path)
+        }
         refreshPoliceStatus()
         registerNotifications()
         phase = .loading
