@@ -39,6 +39,11 @@ typedef struct GS_StepSnapshot {
     double worker_threads;
     double ctx_active;
     double ctx_slot;
+    // 背景域（前景 NPC/警用抢占时，背景电台仍在跟踪）
+    double bg_state;
+    double bg_lib_index;
+    double bg_track_n;
+    double bg_pos_sec;
 } GS_StepSnapshot;
 
 // ---------------- 指纹索引（mmap，只读） ----------------

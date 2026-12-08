@@ -207,6 +207,10 @@ void gs_session_step(GS_Session *session, double now_sec, GS_StepSnapshot *out) 
     out->worker_threads = static_cast<double>(snap.worker_threads);
     out->ctx_active = snap.ctx_active ? 1.0 : 0.0;
     out->ctx_slot = static_cast<double>(snap.ctx_slot);
+    out->bg_state = static_cast<double>(snap.bg_state);
+    out->bg_lib_index = static_cast<double>(snap.bg_lib_index);
+    out->bg_track_n = static_cast<double>(snap.bg_track_n);
+    out->bg_pos_sec = snap.bg_pos_sec;
 }
 
 int gs_session_drain_debug_report(GS_Session *session, char *buf, size_t buflen) {
