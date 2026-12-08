@@ -157,14 +157,23 @@ jobs:
           { ls -lh /tmp/ios-deps/lib/*.a; cat /tmp/ios-deps/lib/pkgconfig/*.pc; } > diag/ios-deps.txt 2>&1 || true
 
 
-      - name: Collect libchiaki.a
+      - name: Collect iOS static libs
         if: always()
         run: |
-          mkdir -p dist
-          find vendor/chiaki-ng/build-ios -name "libchiaki.a" -exec cp {} dist/ \; 2>/dev/null || true
-          cp -R vendor/chiaki-ng/lib/include dist/include 2>/dev/null || true
-          ls -lh dist 2>/dev/null || true
-          file dist/libchiaki.a 2>/dev/null || true
+          set -e
+          mkdir -p dist/lib dist/include
+          find vendor/chiaki-ng/build-ios -name "libchiaki.a" -exec cp {} dist/lib/ \; 2>/dev/null || true
+          cp -f /tmp/ios-deps/lib/*.a dist/lib/ 2>/dev/null || true
+          cp -f /tmp/opus-install/lib/libopus.a dist/lib/ 2>/dev/null || true
+          cp -f /tmp/openssl-ios/lib/*.a dist/lib/ 2>/dev/null || true
+          cp -R vendor/chiaki-ng/lib/include/* dist/include/ 2>/dev/null || true
+          cp -R /tmp/opus-install/include/* dist/include/ 2>/dev/null || true
+          cp -R /tmp/openssl-ios/include/* dist/include/ 2>/dev/null || true
+          cp -R /tmp/ios-deps/include/* dist/include/ 2>/dev/null || true
+          cp -R vendor/chiaki-ng/build-ios/lib/protobuf dist/include/protobuf 2>/dev/null || true
+          ls -lh dist/lib
+          tar -czf dist/chiaki-ios-static.tar.gz -C dist lib include
+          ls -lh dist/chiaki-ios-static.tar.gz
 
       - uses: actions/upload-artifact@v4
         if: always()
