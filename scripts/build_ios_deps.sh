@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 为 iOS(arm64) 交叉编译 chiaki-lib 需要的第三方依赖，统一装到 /tmp/ios-deps
 # 依赖 OpenSSL 已先装到 /tmp/openssl-ios（由 workflow 负责）
-set -uo pipefail
+set -euo pipefail
 
 PREFIX="${IOS_DEPS_PREFIX:-/tmp/ios-deps}"
 OSSL="${OPENSSL_IOS_PREFIX:-/tmp/openssl-ios}"
@@ -106,6 +106,12 @@ build_jsonc
 build_miniupnpc
 build_libevent
 build_curl
+
+say verify
+export PKG_CONFIG_LIBDIR="$PREFIX/lib/pkgconfig"
+for m in json-c miniupnpc libevent libcurl; do
+  if pkg-config --exists "$m"; then echo "pkg-config OK: $m"; else echo "pkg-config MISSING: $m"; fi
+done
 
 say summary
 ls -lh "$PREFIX/lib"/*.a 2>/dev/null

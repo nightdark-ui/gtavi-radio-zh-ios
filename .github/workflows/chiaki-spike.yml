@@ -115,7 +115,10 @@ jobs:
             -DCMAKE_PREFIX_PATH="/tmp/ios-deps;/tmp/openssl-ios;/tmp/opus" \
             -DCMAKE_FIND_ROOT_PATH="/tmp/ios-deps;/tmp/openssl-ios;/tmp/opus" \
             -DCMAKE_FIND_ROOT_PATH_MODE_PACKAGE=ONLY \
-            2>&1 | grep -E "Error|error|Could NOT find|Found|disabled|enabled" | tail -60
+            >/tmp/chiaki-cfg.log 2>&1 || true
+          echo "=== configure tail ==="
+          tail -30 /tmp/chiaki-cfg.log
+          cp -f /tmp/chiaki-cfg.log "$GITHUB_WORKSPACE/diag/" 2>/dev/null || true
 
 
       - name: Pre-generate nanopb
