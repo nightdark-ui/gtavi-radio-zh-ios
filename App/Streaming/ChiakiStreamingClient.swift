@@ -125,13 +125,15 @@ final class ChiakiStreamingClient: StreamingAudioSource {
     }
 
     /// 本地注册主机：PSN 在线 ID + 主机屏幕 PIN → 返回 regist_key
-    static func register(psnOnlineId: String, pin: String, ps5: Bool,
+    static func register(host: String, psnOnlineId: String, pin: String, ps5: Bool,
                          completion: @escaping (Bool, String, String, String) -> Void) -> Int32 {
         guard isLinked else { return -1 }
         gsRegSink = completion
-        return psnOnlineId.withCString { id in
-            pin.withCString { p in
-                gs_chiaki_register(id, p, ps5 ? 1 : 0, gsRegistTrampoline, nil)
+        return host.withCString { h in
+            psnOnlineId.withCString { id in
+                pin.withCString { p in
+                    gs_chiaki_register(h, id, p, ps5 ? 1 : 0, gsRegistTrampoline, nil)
+                }
             }
         }
     }

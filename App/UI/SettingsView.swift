@@ -364,16 +364,24 @@ struct SettingsView: View {
                         .buttonStyle(.bordered)
                         .disabled(model.discovering)
                     Button("注册") {
-                        guard let host = model.discoveredHosts.first else { return }
-                        _ = ChiakiStreamingClient.register(psnOnlineId: model.savedPsnId,
+                        let host = model.savedHostAddress.isEmpty
+                            ? (model.discoveredHosts.first?.address ?? "")
+                            : model.savedHostAddress
+                        let ps5 = model.discoveredHosts.first?.isPS5 ?? true
+                        guard !host.isEmpty else {
+                            model.streamingLog = "请先填写主机 IP"
+                            return
+                        }
+                        model.streamingLog = "注册中，请看 PS5 屏幕上的配对码…"
+                        _ = ChiakiStreamingClient.register(host: host,
+                                                           psnOnlineId: model.savedPsnId,
                                                            pin: pinText,
-                                                           ps5: host.isPS5) { ok, key, morning, nick in
+                                                           ps5: ps5) { ok, key, morning, nick in
                             if ok { model.rememberRegistKey(key, morning: morning, psnId: model.savedPsnId) }
                             model.streamingLog = ok ? "注册成功：\(nick)" : "注册失败"
                         }
                     }
                     .buttonStyle(.bordered)
-                    .disabled(model.discoveredHosts.isEmpty)
                     Button(model.streamingActive ? "断开" : "连接") {
                         if model.streamingActive {
                             model.stopStreaming()
@@ -396,6 +404,12 @@ struct SettingsView: View {
                 TextField("配对码 PIN（注册用）", text: $pinText)
                     .textFieldStyle(.roundedBorder)
                     .keyboardType(.numberPad)
+                TextField("morning / rp_key（十六进制，可留空）", text: Binding(
+                    get: { model.savedMorning },
+                    set: { model.savedMorning = $0; UserDefaults.standard.set($0, forKey: "gs.morning") }))
+                    .textFieldStyle(.roundedBorder)
+                    .autocorrectionDisabled()
+                    .textInputAutocapitalization(.never)
                 TextField("主机 IP（手动，Tailscale/跨网段用）", text: Binding(
                     get: { model.savedHostAddress },
                     set: { model.savedHostAddress = $0; UserDefaults.standard.set($0, forKey: "gs.hostAddr") }))

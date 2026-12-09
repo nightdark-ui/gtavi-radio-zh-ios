@@ -41,7 +41,7 @@ int gs_chiaki_connect(const char *host, const char *regist_key_hex,
 /// 本地注册主机（不需要 PSN token）：psn_online_id 为你的 PSN 在线 ID，
 /// pin 为主机屏幕上显示的配对码。成功后回调 registered key（十六进制）。
 typedef void (*gs_regist_cb)(int ok, const char *regist_key_hex, const char *morning_hex, const char *nickname, void *user);
-int gs_chiaki_register(const char *psn_online_id, const char *pin, int ps5,
+int gs_chiaki_register(const char *host, const char *psn_online_id, const char *pin, int ps5,
                        gs_regist_cb cb, void *user);
 
 /// 提交主机屏幕上显示的 4 位配对码

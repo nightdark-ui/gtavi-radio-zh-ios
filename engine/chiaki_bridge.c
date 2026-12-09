@@ -368,7 +368,7 @@ static void gs_regist_event_cb(ChiakiRegistEvent *event, void *user)
     gs_reg_cb(1, key_hex, morning_hex, host->server_nickname, gs_reg_user);
 }
 
-int gs_chiaki_register(const char *psn_online_id, const char *pin, int ps5,
+int gs_chiaki_register(const char *host, const char *psn_online_id, const char *pin, int ps5,
                        gs_regist_cb cb, void *user)
 {
     if (gs_regist_live) {
@@ -388,8 +388,13 @@ int gs_chiaki_register(const char *psn_online_id, const char *pin, int ps5,
     ChiakiRegistInfo info;
     memset(&info, 0, sizeof(info));
     info.target = ps5 ? CHIAKI_TARGET_PS5_1 : CHIAKI_TARGET_PS4_10;
-    info.host = NULL;          // 广播搜索
-    info.broadcast = true;
+    if (host && *host) {
+        info.host = host;      // 指定主机（不广播）
+        info.broadcast = false;
+    } else {
+        info.host = NULL;
+        info.broadcast = true;
+    }
 
     uint32_t pin_value = (uint32_t)strtoul(pin, NULL, 10);
     info.pin = pin_value;          // 请求里携带的 PIN
@@ -487,7 +492,7 @@ int gs_chiaki_connect(const char *host, const char *regist_key_hex,
 
 int gs_chiaki_set_pin(const char *pin) { (void)pin; return -1; }
 
-int gs_chiaki_register(const char *psn_online_id, const char *pin, int ps5,
+int gs_chiaki_register(const char *host, const char *psn_online_id, const char *pin, int ps5,
                        gs_regist_cb cb, void *user)
 {
     (void)psn_online_id; (void)pin; (void)ps5; (void)cb; (void)user;
