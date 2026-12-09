@@ -342,7 +342,8 @@ struct GiantSubtitleView: View {
             if !cue.src.isEmpty { return cue.src }
         }
         // 已锁定但当前处在句间空档：留白，不要把「监听中」常驻在屏幕上
-        return model.phase == .locked ? "" : model.statusText
+        // 状态已经显示在左上角状态条，中间区域不再重复显示「监听中」
+        return ""
     }
 
     // MARK: - 警用列表
