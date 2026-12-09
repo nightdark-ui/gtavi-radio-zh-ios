@@ -407,7 +407,7 @@ struct SettingsView: View {
                         }
                     }
                     .buttonStyle(.borderedProminent)
-                    .disabled(model.discoveredHosts.isEmpty && !model.streamingActive)
+                    .disabled(model.savedHostAddress.isEmpty && model.discoveredHosts.isEmpty && !model.streamingActive)
                 }
                 TextField("PSN Account-ID（base64）或在线 ID", text: Binding(
                     get: { model.savedPsnId },
