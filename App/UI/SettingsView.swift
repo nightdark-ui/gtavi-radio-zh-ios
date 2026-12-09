@@ -68,17 +68,23 @@ struct SettingsView: View {
                 Slider(value: $model.settings.verticalOffset, in: -240...240, step: 10)
             }
 
-            Toggle(isOn: Binding(
-                get: { model.settings.multiEngine },
-                set: { model.setMultiEngine($0) }
-            )) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("多引擎并行")
-                    Text("电台与本地人各跑一个引擎，同时播报时两路都能显示（更吃 CPU）")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 6) {
+                Text("引擎档位")
+                Picker("引擎档位", selection: Binding(
+                    get: { model.settings.engineMode },
+                    set: { model.setEngineMode($0) }
+                )) {
+                    Text("省电（1 会话）").tag(1)
+                    Text("全开（4 会话）").tag(4)
                 }
+                .pickerStyle(.segmented)
+                Text(model.settings.engineMode == 4
+                     ? "电台/音乐/本地人/警用各跑一个引擎，同时播报也能分开显示（更吃 CPU）"
+                     : "单会话装全部库，省电但同时播报只能显示一路")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
             }
+
 
             VStack(alignment: .leading, spacing: 8) {
                 HStack {

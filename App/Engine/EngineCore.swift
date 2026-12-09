@@ -72,8 +72,15 @@ struct EngineConfig {
 final class EngineCore {
     private var session: OpaquePointer?
     private var sessionB: OpaquePointer?
-    /// 双会话并行：A=电台/音乐，B=本地人/警用
-    var multiEngine = true
+    /// 单库会话（4 会话模式）
+    private var perPack: [String: OpaquePointer] = [:]
+
+    enum EngineMode: Int {
+        case single = 1   // 一个会话装所有库（省电）
+        case quad = 4     // 一库一会话（PC 同款）
+    }
+    var mode: EngineMode = .quad
+    var multiEngine: Bool { mode != .single }
 
     /// 供串流音频直接推入（P4）
     var sessionHandle: OpaquePointer? { session }
@@ -196,42 +203,37 @@ final class EngineCore {
         destroySession()
         guard !indices.isEmpty else { return false }
 
-        // 按角色分流：0=背景(电台/音乐) → A；1=本地人、2=警用 → B
-        var primary: [(OpaquePointer, Int32)] = []
-        var secondary: [(OpaquePointer, Int32)] = []
-        for (i, idx) in indices.enumerated() {
-            let role = roles[i]
-            if multiEngine && (role == 1 || role == 2) {
-                secondary.append((idx, role))
-            } else {
-                primary.append((idx, role))
-            }
-        }
-        if primary.isEmpty {
-            // 全在 B 里（比如只开了本地人）：A 也放一份，保证主字幕有源
-            primary = secondary
-            secondary = []
-        }
-
-        guard let a = buildSession(indexes: primary, rate: rate, channels: channels, withNpc: false, withPolice: false) else {
-            return false
-        }
-        session = a
-
-        if !secondary.isEmpty {
-            guard let b = buildSession(indexes: secondary, rate: rate, channels: channels, withNpc: true, withPolice: true) else {
-                gs_session_destroy(a)
-                session = nil
-                return false
-            }
-            sessionB = b
-        }
-
         sampleRate = rate
         self.channels = channels
+
+        if mode == .single {
+            var all: [(OpaquePointer, Int32)] = []
+            for (i, idx) in indices.enumerated() { all.append((idx, roles[i])) }
+            guard let s = buildSession(indexes: all, rate: rate, channels: channels,
+                                       withNpc: true, withPolice: true) else { return false }
+            session = s
+            apply(config)
+            NSLog("[gs] session mode=single libs=%d", all.count)
+            return true
+        }
+
+        // 4 会话：一个库一个会话
+        var built: [String: OpaquePointer] = [:]
+        for (i, idx) in indices.enumerated() {
+            let id = packIds[i]
+            let isNpc = roles[i] == 1
+            let isPolice = roles[i] == 2
+            guard let s = buildSession(indexes: [(idx, roles[i])], rate: rate, channels: channels,
+                                       withNpc: isNpc, withPolice: isPolice) else {
+                for (_, v) in built { gs_session_destroy(v) }
+                return false
+            }
+            built[id] = s
+        }
+        perPack = built
+        session = built["radio"] ?? built["music"] ?? built.values.first
         apply(config)
-        NSLog("[gs] sessions: A=%d lib(s) B=%d lib(s) multi=%d",
-              primary.count, secondary.count, multiEngine ? 1 : 0)
+        NSLog("[gs] session mode=quad libs=%@", built.keys.sorted().joined(separator: ","))
         return true
     }
 
@@ -299,14 +301,14 @@ final class EngineCore {
     }
 
     private func apply(_ cfg: EngineConfig) {
-        for s in [session, sessionB].compactMap({ $0 }) {
+        for s in ([session, sessionB].compactMap({ $0 }) + Array(perPack.values)) {
             gs_session_configure(s, cfg.silenceDb, cfg.minVotes, cfg.margin, cfg.micGain)
             gs_session_configure_advanced(s, cfg.sensitivity, cfg.micPolicy)
         }
     }
 
     func reset() {
-        for s in [session, sessionB].compactMap({ $0 }) {
+        for s in ([session, sessionB].compactMap({ $0 }) + Array(perPack.values)) {
             gs_session_reset(s)
         }
     }
@@ -314,8 +316,10 @@ final class EngineCore {
     private func destroySession() {
         if let s = session { gs_session_destroy(s) }
         if let b = sessionB { gs_session_destroy(b) }
+        for (_, s) in perPack { gs_session_destroy(s) }
         session = nil
         sessionB = nil
+        perPack.removeAll()
     }
 
     // MARK: - 实时音频（音频线程调用）
@@ -324,6 +328,7 @@ final class EngineCore {
         guard frames > 0 else { return }
         if let s = session { gs_session_push_interleaved_float(s, pcm, frames) }
         if let b = sessionB { gs_session_push_interleaved_float(b, pcm, frames) }
+        for (_, s) in perPack { gs_session_push_interleaved_float(s, pcm, frames) }
     }
 
     // MARK: - 工作线程
@@ -341,6 +346,29 @@ final class EngineCore {
         var snap = GS_StepSnapshot()
         gs_session_step(b, ProcessInfo.processInfo.systemUptime, &snap)
         return StepResult(snap)
+    }
+
+    private func stepOne(_ s: OpaquePointer) -> StepResult {
+        var snap = GS_StepSnapshot()
+        gs_session_step(s, ProcessInfo.processInfo.systemUptime, &snap)
+        return StepResult(snap)
+    }
+
+    /// 4 会话模式：分别步进电台/音乐、本地人、警用
+    func stepQuad() -> (primary: StepResult?, npc: StepResult?, police: StepResult?) {
+        guard !perPack.isEmpty else { return (step(), nil, nil) }
+        let radio = perPack["radio"].map { stepOne($0) }
+        let music = perPack["music"].map { stepOne($0) }
+        let npc = perPack["npc"].map { stepOne($0) }
+        let police = perPack["police"].map { stepOne($0) }
+
+        func active(_ r: StepResult?) -> StepResult? {
+            guard let r, r.state == 2, r.trackN > 0 else { return nil }
+            return r
+        }
+        // 主字幕优先级：音乐 > 电台
+        let primary = active(music) ?? active(radio)
+        return (primary, active(npc), active(police))
     }
 
     func debugReport() -> String {

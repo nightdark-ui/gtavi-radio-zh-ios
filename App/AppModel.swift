@@ -375,13 +375,13 @@ final class AppModel: ObservableObject {
         timer.setEventHandler { [weak self] in
             guard let self else { return }
             self.ticks += 1
-            let result = self.core.step()
-            let secondary = self.core.stepSecondary()
+            let quad = self.core.mode == .quad ? self.core.stepQuad() : nil
+            let result = quad != nil ? nil : self.core.step()
             let wantReport = (self.ticks % 8 == 0)
             let report = wantReport ? self.core.debugReport() : ""
             DispatchQueue.main.async {
                 if let result { self.apply(result) }
-                if let secondary { self.applySecondary(secondary) }
+                if let quad { self.applyQuad(quad) }
                 if wantReport, !report.isEmpty { self.debugReport = report }
             }
         }
@@ -437,7 +437,7 @@ final class AppModel: ObservableObject {
                     npcPos = r.pos
                     npcStamp = ProcessInfo.processInfo.systemUptime
                 }
-            } else if !core.multiEngine {
+            } else if core.mode == .single {
                 npcCue = nil
                 npcLib = -1
                 npcTrackN = -1
@@ -470,11 +470,42 @@ final class AppModel: ObservableObject {
                 trackTitle = ""
                 prevCue = nil
                 nextCue = nil
-                if !core.multiEngine {
+                if core.mode == .single {
                     npcCue = nil
                     policeLines = []
                 }
             }
+        }
+    }
+
+    /// 4 会话结果：主字幕（电台/音乐）、本地人、警用
+    private func applyQuad(_ r: (primary: StepResult?, npc: StepResult?, police: StepResult?)) {
+        if let primary = r.primary {
+            apply(primary)
+        } else if currentLib >= 0 {
+            currentLib = -1
+            currentTrack = -1
+            cues = []
+            activeIndex = -1
+            station = ""
+            trackTitle = ""
+            prevCue = nil
+            nextCue = nil
+        }
+
+        if let npc = r.npc {
+            ensureNPCTrack(lib: npc.libIndex, track: npc.trackN, pos: npc.pos)
+            npcPos = npc.pos
+            npcStamp = ProcessInfo.processInfo.systemUptime
+        } else {
+            npcCue = nil
+            npcLib = -1
+            npcTrackN = -1
+            npcCues = []
+        }
+
+        if let police = r.police {
+            appendPoliceLine(police)
         }
     }
 
@@ -732,7 +763,7 @@ final class AppModel: ObservableObject {
             let rate = try capture.restartTap()
             tapRestarts += 1
             if core.sampleRate == 0 || abs(core.sampleRate - rate) > 1 {
-                core.multiEngine = settings.multiEngine
+                core.mode = settings.engineMode == 1 ? .single : .quad
                 _ = core.makeSession(rate: rate, channels: 1)
                 sessionBuilds += 1
             }
@@ -877,12 +908,12 @@ final class AppModel: ObservableObject {
         }
     }
 
-    /// 切换多引擎档位（需要重建会话）
-    func setMultiEngine(_ on: Bool) {
-        guard settings.multiEngine != on else { return }
-        settings.multiEngine = on
+    /// 切换引擎档位（1=省电，4=全开），需要重建会话
+    func setEngineMode(_ mode: Int) {
+        let clamped = (mode == 1) ? 1 : 4
+        guard settings.engineMode != clamped else { return }
+        settings.engineMode = clamped
         SettingsStore.save(settings)
-        core.multiEngine = on
         guard started, !streamingActive else { return }
         bootstrap()
     }
