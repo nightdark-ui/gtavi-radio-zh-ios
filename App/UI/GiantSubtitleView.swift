@@ -9,6 +9,7 @@ import UIKit
 ///   警用：底部淡入列表，最多 3 条，保留 10s
 struct GiantSubtitleView: View {
     @ObservedObject var model: AppModel
+    @State private var showRadioPrefix = true
     let size: CGSize
 
     private var scale: CGFloat { min(max(CGFloat(model.settings.fontScale), 0.8), 1.4) }
@@ -58,6 +59,13 @@ struct GiantSubtitleView: View {
             Spacer(minLength: 14)
             policeList
                 .padding(.trailing, cardVisible ? cardWidth + 10 : 0)
+        }
+        .onChange(of: model.radioTrack) { _, _ in
+            showRadioPrefix = true
+            Task {
+                try? await Task.sleep(nanoseconds: 2_500_000_000)
+                await MainActor.run { showRadioPrefix = false }
+            }
         }
         .padding(.horizontal, horizontalMargin)
         .padding(.bottom, 14)
@@ -118,12 +126,11 @@ struct GiantSubtitleView: View {
     private var subtitleBlock: some View {
         VStack(spacing: 0) {
             if let radio = secondaryRadioText {
-                Text(radioAttributed(radio, size: subSize))
+                Text(radioAttributed(radio, size: subSize, withPrefix: showRadioPrefix))
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
                     .minimumScaleFactor(0.6)
                     .frame(maxWidth: .infinity)
-                    .padding(.bottom, 2)
             }
 
             if !primaryIsNpc, model.settings.layout.usesPrevNext, let prev = model.prevCue, !prev.zh.isEmpty {
@@ -284,6 +291,7 @@ struct GiantSubtitleView: View {
         if let npc = model.npcCue, !npc.zh.isEmpty, !npc.zh.isEmpty {
             var pre = AttributedString("本地人：")
             pre.foregroundColor = npcPink
+            pre.font = .system(size: fitSize(npc.zh, base: mainSize, maxLines: 2) * 0.55, weight: .bold)
             var body = AttributedString(npc.zh)
             body.foregroundColor = .white
             return pre + body
@@ -292,6 +300,7 @@ struct GiantSubtitleView: View {
         if let radio = radioText {
             var pre = AttributedString("电台：")
             pre.foregroundColor = radioBlue
+            pre.font = .system(size: fitSize(radio, base: mainSize, maxLines: 2) * 0.55, weight: .bold)
             var body = AttributedString(radio)
             body.foregroundColor = .white
             return pre + body
@@ -301,10 +310,10 @@ struct GiantSubtitleView: View {
         return body
     }
 
-    private func radioAttributed(_ text: String, size: CGFloat) -> AttributedString {
-        var pre = AttributedString("电台：")
+    private func radioAttributed(_ text: String, size: CGFloat, withPrefix: Bool = true) -> AttributedString {
+        var pre = AttributedString(withPrefix ? "电台：" : "")
         pre.foregroundColor = radioBlue
-        pre.font = .system(size: size * 0.8, weight: .semibold)
+        pre.font = .system(size: size * 0.68, weight: .semibold)
         var body = AttributedString(text)
         body.foregroundColor = .white.opacity(0.72)
         body.font = .system(size: size, weight: .regular)
@@ -322,8 +331,8 @@ struct GiantSubtitleView: View {
             .lineLimit(lines)
             .minimumScaleFactor(0.5)
             .shadow(color: .black.opacity(0.85), radius: 10, x: 0, y: 4)
-            .frame(maxWidth: .infinity, minHeight: primaryIsNpc ? fitted * 1.02 : fitted * 1.1)
-            .padding(.top, (primaryIsNpc && secondaryRadioText != nil) ? 2 : 8)
+            .frame(maxWidth: .infinity, minHeight: fitted * 1.1)
+            .padding(.top, 8)
     }
 
     private var mainText: String {

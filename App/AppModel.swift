@@ -150,6 +150,7 @@ final class AppModel: ObservableObject {
     @Published var appVersion: String = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "?"
     @Published var hudPackReady = false
     @Published var mainProgress: Double = 0
+    @Published var radioTrack = -1
     @Published var mainPos: Double = 0
 
     // 警用扩展包
@@ -491,6 +492,7 @@ final class AppModel: ObservableObject {
                 self.monoLib = -1
                 self.monoTrack = -1
                 self.monoPos = 0
+                self.radioTrack = track
             }
         }
     }
