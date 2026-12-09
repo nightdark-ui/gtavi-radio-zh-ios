@@ -252,9 +252,9 @@ struct GiantSubtitleView: View {
 
     /// 警用 + 电台同时出现：警用升到中央大字，电台退到左下角
     private var policeMainMode: Bool {
-        // 只有"警用正在播报（3 秒内）且电台也有内容"时才切换布局；
-        // 否则一律保持原样式（警用留在底部列表）
-        guard radioText != nil, let newest = model.policeLines.first else { return false }
+        // 只要警用正在播报（3 秒内）就升到中央大字；
+        // 此时若电台也在播，电台退到左下角
+        guard let newest = model.policeLines.first else { return false }
         return newest.age < 3.0
     }
 
