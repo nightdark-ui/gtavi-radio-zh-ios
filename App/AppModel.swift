@@ -195,6 +195,7 @@ final class AppModel: ObservableObject {
     private var npcPos: Double = 0
     private var npcStamp: TimeInterval = 0
     private var npcVisibleSince: TimeInterval = 0
+    private var npcGraceUntil: TimeInterval = 0
     private var npcToken = 0
 
     // 警用缓冲
@@ -476,11 +477,14 @@ final class AppModel: ObservableObject {
                 trackTitle = ""
                 prevCue = nil
                 nextCue = nil
-                if core.mode == .single {
-                    npcCue = nil
-                    policeLines = []
-                }
             }
+            // 失锁时必须清掉前景域内容（NPC / 警用），与 currentLib 无关
+            npcCue = nil
+            npcLib = -1
+            npcTrackN = -1
+            npcCues = []
+            npcGraceUntil = 0
+            policeLines = []
         }
     }
 
@@ -649,8 +653,12 @@ final class AppModel: ObservableObject {
         }
         if core.mode == .single, npcTrackN > 0, !npcCues.isEmpty {
             let pos = npcPos + (now - npcStamp)
-            let cue = Self.cueAt(npcCues, pos: pos)
-            if cue != npcCue { npcCue = cue }
+            if let cue = Self.cueAt(npcCues, pos: pos) {
+                if cue != npcCue { npcCue = cue }
+                npcGraceUntil = now + 0.4   // 句间给 0.4 秒宽限，避免闪一下
+            } else if now > npcGraceUntil, npcCue != nil {
+                npcCue = nil
+            }
         }
 
         prunePoliceLines()
