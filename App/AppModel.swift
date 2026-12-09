@@ -621,10 +621,15 @@ final class AppModel: ObservableObject {
             }
             mainPos = pos
             let index = Self.activeCueIndex(cues, pos: pos)
-            if index != activeIndex {
+            // 当前句结束后，上下句要一起消失（和主字幕同步）
+            let ended = index < 0 || index >= cues.count || pos >= cues[index].end + 0.5
+            if ended {
+                if prevCue != nil { prevCue = nil }
+                if nextCue != nil { nextCue = nil }
+            } else if index != activeIndex {
                 activeIndex = index
                 prevCue = index > 0 ? cues[index - 1] : nil
-                nextCue = (index >= 0 && index + 1 < cues.count) ? cues[index + 1] : nil
+                nextCue = (index + 1 < cues.count) ? cues[index + 1] : nil
             }
             if index >= 0, index < cues.count {
                 let cue = cues[index]
