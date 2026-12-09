@@ -404,12 +404,6 @@ struct SettingsView: View {
                 TextField("配对码 PIN（注册用）", text: $pinText)
                     .textFieldStyle(.roundedBorder)
                     .keyboardType(.numberPad)
-                TextField("morning / rp_key（十六进制，可留空）", text: Binding(
-                    get: { model.savedMorning },
-                    set: { model.savedMorning = $0; UserDefaults.standard.set($0, forKey: "gs.morning") }))
-                    .textFieldStyle(.roundedBorder)
-                    .autocorrectionDisabled()
-                    .textInputAutocapitalization(.never)
                 TextField("主机 IP（手动，Tailscale/跨网段用）", text: Binding(
                     get: { model.savedHostAddress },
                     set: { model.savedHostAddress = $0; UserDefaults.standard.set($0, forKey: "gs.hostAddr") }))
