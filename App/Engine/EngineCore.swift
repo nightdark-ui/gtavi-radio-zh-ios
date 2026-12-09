@@ -74,11 +74,10 @@ final class EngineCore {
     private var session: OpaquePointer?
     private var sessionB: OpaquePointer?
     /// 单库会话（4 会话模式）
-    private var perPack: [String: OpaquePointer] = [:]
 
     enum EngineMode: Int {
-        case single = 1   // 一个会话装所有库（省电）
-        case quad = 4     // 一库一会话（PC 同款）
+        case single = 1   // 一个会话装所有库（稳定）
+        case dual = 2     // A=电台/音乐，B=本地人/警用（实验）
     }
     var mode: EngineMode = .quad
     /// 最近一次会话构建的说明（回退/降级时给 UI 提示）
@@ -207,66 +206,52 @@ final class EngineCore {
         engineLock.lock()
         defer { engineLock.unlock() }
         destroySession()
+        lastBuildErrors.removeAll()
         lastSessionNote = ""
         guard !indices.isEmpty else { return false }
 
         sampleRate = rate
         self.channels = channels
 
-        if mode == .single {
-            var all: [(OpaquePointer, Int32)] = []
-            for (i, idx) in indices.enumerated() { all.append((idx, roles[i])) }
-            guard let s = buildSession(indexes: all, rate: rate, channels: channels,
-                                       withNpc: true, withPolice: true) else { return false }
-            session = s
-            apply(config)
-            NSLog("[gs] session mode=single libs=%d", all.count)
-            return true
-        }
-
-        // 4 会话：一个库一个会话（某一路失败只跳过该路，绝不拖垮整体）
-        var built: [String: OpaquePointer] = [:]
-        for (i, idx) in indices.enumerated() {
-            let id = i < packIds.count ? packIds[i] : "lib\(i)"
-            let isNpc = roles[i] == 1
-            let isPolice = roles[i] == 2
-            guard let s = buildSession(indexes: [(idx, roles[i])], rate: rate, channels: channels,
-                                       withNpc: isNpc, withPolice: isPolice) else {
-                NSLog("[gs] session build failed for %@, skipped", id)
-                lastSessionNote = lastSessionNote.isEmpty ? "部分引擎未启动：\(id)" : lastSessionNote + "、" + id
-                continue
+        if mode == .dual {
+            var background: [(OpaquePointer, Int32)] = []
+            var foreground: [(OpaquePointer, Int32)] = []
+            for (i, idx) in indices.enumerated() {
+                if roles[i] == 0 { background.append((idx, roles[i])) } else { foreground.append((idx, roles[i])) }
             }
-            built[id] = s
-        }
-
-        // 警用包没有 mmap 索引：挂到本地人会话（零索引会话会崩溃，不建）
-        if policeSpec != nil {
-            if let npcSession = built["npc"] {
-                NSLog("[gs] attaching police to npc session")
-                attachPoliceIfNeeded(to: npcSession)
-            } else if let anySession = built["radio"] ?? built["music"] {
-                NSLog("[gs] no npc session, attaching police to background session")
-                attachPoliceIfNeeded(to: anySession)
+            if let a = buildSession(indexes: background, rate: rate, channels: channels,
+                                    withNpc: false, withPolice: foreground.isEmpty) {
+                if foreground.isEmpty || policeSpec == nil {
+                    session = a
+                    apply(config)
+                    NSLog("[gs] session mode=dual (single group)")
+                    return true
+                }
+                if let b = buildSession(indexes: foreground, rate: rate, channels: channels,
+                                        withNpc: true, withPolice: policeSpec != nil) {
+                    session = a
+                    sessionB = b
+                    apply(config)
+                    NSLog("[gs] session mode=dual bg=%d fg=%d", background.count, foreground.count)
+                    return true
+                }
+                gs_session_destroy(a)
+                session = nil
+                lastBuildErrors.append("前台会话（本地人/警用）建立失败")
+            } else {
+                lastBuildErrors.append("后台会话（电台/音乐）建立失败")
             }
+            lastSessionNote = "双会话建立失败，已自动回退为单会话"
+            NSLog("[gs] dual failed, falling back to single")
         }
 
-        guard !built.isEmpty else {
-            mode = .single
-            lastSessionNote = "四会话初始化失败，已自动回退为单会话"
-            NSLog("[gs] quad mode produced no session, falling back to single")
-            var all: [(OpaquePointer, Int32)] = []
-            for (i, idx) in indices.enumerated() { all.append((idx, roles[i])) }
-            guard let s = buildSession(indexes: all, rate: rate, channels: channels,
-                                       withNpc: true, withPolice: true) else { return false }
-            session = s
-            apply(config)
-            return true
-        }
-
-        perPack = built
-        session = built["radio"] ?? built["music"] ?? built.values.first
+        var all: [(OpaquePointer, Int32)] = []
+        for (i, idx) in indices.enumerated() { all.append((idx, roles[i])) }
+        guard let s = buildSession(indexes: all, rate: rate, channels: channels,
+                                   withNpc: true, withPolice: true) else { return false }
+        session = s
         apply(config)
-        NSLog("[gs] session mode=quad libs=%@", built.keys.sorted().joined(separator: ","))
+        NSLog("[gs] session mode=single libs=%d", all.count)
         return true
     }
 
@@ -331,7 +316,7 @@ final class EngineCore {
         policeEnabled = enabled
         engineLock.lock()
         defer { engineLock.unlock() }
-        for s in ([session, sessionB].compactMap({ $0 }) + Array(perPack.values)) {
+        for s in [session, sessionB].compactMap({ $0 }) {
             gs_session_set_police_enabled(s, enabled ? 1 : 0)
         }
     }
@@ -344,14 +329,14 @@ final class EngineCore {
     }
 
     private func apply(_ cfg: EngineConfig) {
-        for s in ([session, sessionB].compactMap({ $0 }) + Array(perPack.values)) {
+        for s in [session, sessionB].compactMap({ $0 }) {
             gs_session_configure(s, cfg.silenceDb, cfg.minVotes, cfg.margin, cfg.micGain)
             gs_session_configure_advanced(s, cfg.sensitivity, cfg.micPolicy)
         }
     }
 
     func reset() {
-        for s in ([session, sessionB].compactMap({ $0 }) + Array(perPack.values)) {
+        for s in [session, sessionB].compactMap({ $0 }) {
             gs_session_reset(s)
         }
     }
@@ -361,10 +346,8 @@ final class EngineCore {
         defer { engineLock.unlock() }
         if let s = session { gs_session_destroy(s) }
         if let b = sessionB { gs_session_destroy(b) }
-        for (_, s) in perPack { gs_session_destroy(s) }
         session = nil
         sessionB = nil
-        perPack.removeAll()
     }
 
     // MARK: - 实时音频（音频线程调用）
@@ -375,7 +358,6 @@ final class EngineCore {
         defer { engineLock.unlock() }
         if let s = session { gs_session_push_interleaved_float(s, pcm, frames) }
         if let b = sessionB { gs_session_push_interleaved_float(b, pcm, frames) }
-        for (_, s) in perPack { gs_session_push_interleaved_float(s, pcm, frames) }
     }
 
     // MARK: - 工作线程
@@ -395,31 +377,6 @@ final class EngineCore {
         var snap = GS_StepSnapshot()
         gs_session_step(b, ProcessInfo.processInfo.systemUptime, &snap)
         return StepResult(snap)
-    }
-
-    private func stepOne(_ s: OpaquePointer) -> StepResult {
-        var snap = GS_StepSnapshot()
-        gs_session_step(s, ProcessInfo.processInfo.systemUptime, &snap)
-        return StepResult(snap)
-    }
-
-    /// 4 会话模式：分别步进电台/音乐、本地人、警用
-    func stepQuad() -> (primary: StepResult?, npc: StepResult?, police: StepResult?) {
-        engineLock.lock()
-        defer { engineLock.unlock() }
-        guard !perPack.isEmpty else { return (step(), nil, nil) }
-        let radio = perPack["radio"].map { stepOne($0) }
-        let music = perPack["music"].map { stepOne($0) }
-        let npc = perPack["npc"].map { stepOne($0) }
-        let police = perPack["police"].map { stepOne($0) }
-
-        func active(_ r: StepResult?) -> StepResult? {
-            guard let r, r.state == 2, r.trackN > 0 else { return nil }
-            return r
-        }
-        // 主字幕优先级：音乐 > 电台
-        let primary = active(music) ?? active(radio)
-        return (primary, active(npc), active(police))
     }
 
     func debugReport() -> String {

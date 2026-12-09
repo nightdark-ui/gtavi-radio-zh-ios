@@ -293,7 +293,7 @@ final class AppModel: ObservableObject {
         statusText = "加载识别索引…"
         let sessionOK = core.makeSession(rate: rate, channels: 1)
         engineNote = core.lastSessionNote
-        effectiveMode = core.mode == .single ? 1 : 4
+        effectiveMode = core.mode == .dual ? 2 : 1
         guard sessionOK else {
             phase = .error
             statusText = "识别会话创建失败"
@@ -381,13 +381,13 @@ final class AppModel: ObservableObject {
         timer.setEventHandler { [weak self] in
             guard let self else { return }
             self.ticks += 1
-            let quad = self.core.mode == .quad ? self.core.stepQuad() : nil
-            let result = quad != nil ? nil : self.core.step()
+            let dualSecondary = self.core.mode == .dual ? self.core.stepSecondary() : nil
+            let result = self.core.step()
             let wantReport = (self.ticks % 8 == 0)
             let report = wantReport ? self.core.debugReport() : ""
             DispatchQueue.main.async {
                 if let result { self.apply(result) }
-                if let quad { self.applyQuad(quad) }
+                if let dualSecondary { self.applySecondary(dualSecondary) }
                 if wantReport, !report.isEmpty { self.debugReport = report }
             }
         }
@@ -481,41 +481,6 @@ final class AppModel: ObservableObject {
                     policeLines = []
                 }
             }
-        }
-    }
-
-    /// 4 会话结果：主字幕（电台/音乐）、本地人、警用
-    private func applyQuad(_ r: (primary: StepResult?, npc: StepResult?, police: StepResult?)) {
-        if let primary = r.primary {
-            apply(primary)
-        } else if currentLib >= 0 {
-            currentLib = -1
-            currentTrack = -1
-            cues = []
-            activeIndex = -1
-            station = ""
-            trackTitle = ""
-            prevCue = nil
-            nextCue = nil
-        }
-
-        if let npc = r.npc {
-            ensureNPCTrack(lib: npc.libIndex, track: npc.trackN, pos: npc.pos)
-            npcPos = npc.pos
-            npcStamp = ProcessInfo.processInfo.systemUptime
-            // 四引擎模式下直接用引擎位置，不做墙钟插值（避免位置被"钉住"）
-            if npc.libIndex == npcLib, npc.trackN == npcTrackN, !npcCues.isEmpty {
-                npcCue = Self.cueAt(npcCues, pos: npc.pos)
-            }
-        } else {
-            npcCue = nil
-            npcLib = -1
-            npcTrackN = -1
-            npcCues = []
-        }
-
-        if let police = r.police {
-            appendPoliceLine(police)
         }
     }
 
@@ -677,7 +642,7 @@ final class AppModel: ObservableObject {
         } else {
             npcVisibleSince = 0
         }
-        if core.mode != .quad, npcTrackN > 0, !npcCues.isEmpty {
+        if core.mode == .single, npcTrackN > 0, !npcCues.isEmpty {
             let pos = npcPos + (now - npcStamp)
             let cue = Self.cueAt(npcCues, pos: pos)
             if cue != npcCue { npcCue = cue }
@@ -773,10 +738,10 @@ final class AppModel: ObservableObject {
             let rate = try capture.restartTap()
             tapRestarts += 1
             if core.sampleRate == 0 || abs(core.sampleRate - rate) > 1 {
-                core.mode = settings.engineMode == 1 ? .single : .quad
+                core.mode = settings.engineMode == 2 ? .dual : .single
                 _ = core.makeSession(rate: rate, channels: 1)
                 engineNote = core.lastSessionNote
-                effectiveMode = core.mode == .single ? 1 : 4
+                effectiveMode = core.mode == .dual ? 2 : 1
                 sessionBuilds += 1
             }
             // 输入路由可能变了（插拔 USB 声卡），重新下发增益/阈值
@@ -960,7 +925,7 @@ final class AppModel: ObservableObject {
 
     /// 切换引擎档位（1=省电，4=全开），需要重建会话
     func setEngineMode(_ mode: Int) {
-        let clamped = (mode == 1) ? 1 : 4
+        let clamped = (mode == 2) ? 2 : 1
         guard settings.engineMode != clamped else { return }
         settings.engineMode = clamped
         SettingsStore.save(settings)
