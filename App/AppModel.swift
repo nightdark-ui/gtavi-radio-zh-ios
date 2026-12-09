@@ -170,6 +170,7 @@ final class AppModel: ObservableObject {
 
     let core = EngineCore()
     private let capture = AudioCapture()
+    private let keeper = BackgroundAudioKeeper()
 
     private var started = false
     private var stepTimer: DispatchSourceTimer?
@@ -207,6 +208,7 @@ final class AppModel: ObservableObject {
     private var streamRetries = 0
     private var lastStreamFrames: Int32 = 0
     private var streamConnected = false
+    private var lastKnownStreamFrames: Int32 = 0
     private var streamStallChecks = 0
     private var policeLoading: Set<Int> = []
 
@@ -242,6 +244,7 @@ final class AppModel: ObservableObject {
         }
         refreshPoliceStatus()
         registerNotifications()
+        observeAppLifecycle()
         phase = .loading
         statusText = "请求麦克风权限…"
 
@@ -677,6 +680,28 @@ final class AppModel: ObservableObject {
 
     // MARK: - 音频中断/路由变化
 
+    private func observeAppLifecycle() {
+        let center = NotificationCenter.default
+        center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
+            guard let self, self.streamingActive else { return }
+            self.keeper.start()   // 后台保持音频会话，串流不断
+        }
+        center.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak self] _ in
+            guard let self else { return }
+            self.keeper.stop()
+            // 回到前台重新确认串流是否还活着
+            if self.streamingActive {
+                let stats = ChiakiStreamingClient.audioStats()
+                if stats.frames == self.lastKnownStreamFrames {
+                    self.streamingLog = "后台期间串流已中断，重新连接"
+                    if let host = self.lastStreamHost {
+                        self.reconnectStreaming(host: host)
+                    }
+                }
+            }
+        }
+    }
+
     private func registerNotifications() {
         let center = NotificationCenter.default
         observers.append(center.addObserver(forName: AVAudioSession.interruptionNotification,
@@ -898,6 +923,7 @@ final class AppModel: ObservableObject {
         UserDefaults.standard.set(address, forKey: "gs.hostAddr")
         lastStreamHost = DiscoveredHost(id: address, name: address, address: address,
                                         isPS5: ps5, state: 1, appName: "")
+        lastKnownStreamFrames = ChiakiStreamingClient.audioStats().frames
         streamingLog = "连接 \(address)…"
         _ = ChiakiStreamingClient.connect(host: address,
                                           registKey: registKey,
@@ -920,6 +946,7 @@ final class AppModel: ObservableObject {
     }
     /// 停止串流：断开会话并恢复麦克风
     func stopStreaming() {
+        keeper.stop()
         streamRetries = 0
         streamConnected = false
         streamStallChecks = 0
@@ -931,8 +958,19 @@ final class AppModel: ObservableObject {
     private func startStreamWatchdog() {
         streamWatchdog?.invalidate()
         streamWatchdog = Timer.scheduledTimer(withTimeInterval: 5.0, repeats: true) { [weak self] _ in
-            guard let self, self.streamingActive, self.streamConnected else { return }
+            guard let self, self.streamingActive else { return }
             let stats = ChiakiStreamingClient.audioStats()
+
+            // 没收到"已连接"事件，但音频帧在涨 → 视为串流正常
+            if !self.streamConnected, stats.frames > self.lastKnownStreamFrames {
+                self.streamConnected = true
+                self.streamingLog = "串流已就绪（检测到音频帧）"
+                self.lastKnownStreamFrames = stats.frames
+                self.lastStreamFrames = stats.frames
+                self.streamStallChecks = 0
+                return
+            }
+            guard self.streamConnected else { return }
             if stats.frames == self.lastStreamFrames {
                 // 静音时主机仍会持续发帧；连续两次（约 10 秒）完全没有新帧才判为卡死
                 self.streamStallChecks += 1
