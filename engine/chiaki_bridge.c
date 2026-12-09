@@ -14,6 +14,7 @@
 #include <chiaki/audio.h>
 #include <chiaki/audioreceiver.h>
 #include <chiaki/regist.h>
+#include <chiaki/base64.h>
 #include <opus/opus.h>
 #include "gamesub_c_api.h"
 
@@ -377,9 +378,25 @@ int gs_chiaki_register(const char *psn_online_id, const char *pin, int ps5,
     info.target = ps5 ? CHIAKI_TARGET_PS5_1 : CHIAKI_TARGET_PS4_10;
     info.host = NULL;          // 广播搜索
     info.broadcast = true;
-    info.psn_online_id = psn_online_id;
-    info.pin = 0;              // 由 chiaki 生成
-    info.console_pin = (uint32_t)strtoul(pin, NULL, 10);
+
+    uint32_t pin_value = (uint32_t)strtoul(pin, NULL, 10);
+    info.pin = pin_value;          // 请求里携带的 PIN
+    info.console_pin = pin_value;  // 一并保存，供后续 PSN 唤醒使用
+
+    /* PS5 需要 Account-ID（base64，解出来 8 字节）；否则当成 PSN 在线 ID */
+    uint8_t account_id[CHIAKI_PSN_ACCOUNT_ID_SIZE];
+    size_t account_id_size = sizeof(account_id);
+    bool used_account_id = false;
+    if (ps5 && chiaki_base64_decode(psn_online_id, strlen(psn_online_id),
+                                    account_id, &account_id_size) == CHIAKI_ERR_SUCCESS
+        && account_id_size == CHIAKI_PSN_ACCOUNT_ID_SIZE) {
+        memcpy(info.psn_account_id, account_id, sizeof(account_id));
+        info.psn_online_id = NULL;
+        used_account_id = true;
+    }
+    if (!used_account_id) {
+        info.psn_online_id = psn_online_id;
+    }
 
     ChiakiErrorCode err = chiaki_regist_start(&gs_regist, &gs_log, &info, gs_regist_event_cb, NULL);
     if (err != CHIAKI_ERR_SUCCESS) {

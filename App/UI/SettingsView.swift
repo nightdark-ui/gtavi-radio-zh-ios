@@ -367,7 +367,7 @@ struct SettingsView: View {
                     .buttonStyle(.borderedProminent)
                     .disabled(model.discoveredHosts.isEmpty && !model.streamingActive)
                 }
-                TextField("PSN 在线 ID", text: Binding(
+                TextField("PSN Account-ID（base64）或在线 ID", text: Binding(
                     get: { model.savedPsnId },
                     set: { model.savedPsnId = $0; UserDefaults.standard.set($0, forKey: "gs.psnId") }))
                     .textFieldStyle(.roundedBorder)

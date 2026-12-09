@@ -92,7 +92,7 @@ struct DebugView: View {
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
                 HStack(spacing: 8) {
-                    TextField("PSN 在线 ID", text: $psnOnlineId)
+                    TextField("PSN Account-ID（base64）或在线 ID", text: $psnOnlineId)
                         .textFieldStyle(.roundedBorder)
                         .autocorrectionDisabled()
                         .textInputAutocapitalization(.never)
