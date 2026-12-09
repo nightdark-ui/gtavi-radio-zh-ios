@@ -4,6 +4,7 @@ import UIKit
 struct DebugView: View {
     @State private var registKey = ""
     @State private var sessionLog = ""
+    @State private var pin = ""
     @ObservedObject var model: AppModel
     @Environment(\.dismiss) private var dismiss
 
@@ -93,18 +94,23 @@ struct DebugView: View {
                     Button("连接选中的主机") {
                         guard let host = model.discoveredHosts.first else { return }
                         sessionLog = "连接 \(host.address)…"
-                        _ = ChiakiStreamingClient.connect(host: host.address,
-                                                          registKey: registKey,
-                                                          psnAccountId: "",
-                                                          ps5: host.isPS5,
-                                                          engine: model.core.sessionHandle) { message in
+                        model.startStreaming(host: host, registKey: registKey) { message in
                             sessionLog = message
                         }
                     }
                     .buttonStyle(.bordered)
                     .disabled(model.discoveredHosts.isEmpty)
-                    Button("断开") { ChiakiStreamingClient.disconnect(); sessionLog = "已断开" }
+                    Button("断开") { model.stopStreaming(); sessionLog = "已断开" }
                         .buttonStyle(.bordered)
+                    TextField("配对码", text: $pin)
+                        .textFieldStyle(.roundedBorder)
+                        .frame(width: 90)
+                        .keyboardType(.numberPad)
+                    Button("发送") {
+                        let rc = ChiakiStreamingClient.setPin(pin)
+                        sessionLog = rc == 0 ? "配对码已提交" : "配对码提交失败 \(rc)"
+                    }
+                    .buttonStyle(.bordered)
                 }
                 Text(sessionLog.isEmpty ? "未连接" : sessionLog)
                     .font(.caption)

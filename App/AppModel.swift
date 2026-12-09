@@ -98,6 +98,7 @@ final class AppModel: ObservableObject {
     @Published var hudRows: [HUDRow] = []
     @Published var discoveredHosts: [DiscoveredHost] = []
     @Published var discovering = false
+    @Published var streamingActive = false
     @Published var appVersion: String = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "?"
     @Published var hudPackReady = false
     @Published var mainProgress: Double = 0
@@ -733,6 +734,35 @@ final class AppModel: ObservableObject {
         if !info.stationZh.isEmpty { return info.stationZh }
         if !info.stationEn.isEmpty { return info.stationEn }
         return info.title
+    }
+
+    /// 开始串流：停麦克风，音频改由 PS5 串流提供
+    func startStreaming(host: DiscoveredHost, registKey: String, onEvent: @escaping (String) -> Void) {
+        stopCaptureForStreaming()
+        _ = ChiakiStreamingClient.connect(host: host.address,
+                                          registKey: registKey,
+                                          psnAccountId: "",
+                                          ps5: host.isPS5,
+                                          engine: core.sessionHandle,
+                                          onEvent: onEvent)
+    }
+
+    /// 停止串流：断开会话并恢复麦克风
+    func stopStreaming() {
+        ChiakiStreamingClient.disconnect()
+        resumeCaptureAfterStreaming()
+    }
+
+    private func stopCaptureForStreaming() {
+        capture.onFrames = nil
+        capture.stop()
+        streamingActive = true
+    }
+
+    private func resumeCaptureAfterStreaming() {
+        streamingActive = false
+        guard started else { return }
+        bootstrap()
     }
 
     /// 扫描局域网上的 PS5/PS4（P4 串流第一步）

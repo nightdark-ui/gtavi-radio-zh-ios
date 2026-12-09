@@ -113,6 +113,11 @@ final class ChiakiStreamingClient: StreamingAudioSource {
         }
     }
 
+    static func setPin(_ pin: String) -> Int32 {
+        guard isLinked else { return -1 }
+        return pin.withCString { gs_chiaki_set_pin($0) }
+    }
+
     static func disconnect() { gs_chiaki_disconnect() }
 
     /// 音频通道统计（确认 Takion 音频是否到达）

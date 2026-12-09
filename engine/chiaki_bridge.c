@@ -293,6 +293,23 @@ int gs_chiaki_connect(const char *host, const char *regist_key_hex,
     return 0;
 }
 
+int gs_chiaki_set_pin(const char *pin)
+{
+    if (!gs_session_live || !pin) {
+        return -1;
+    }
+    // PIN 以字符串形式的十进制数字提交
+    uint8_t bytes[8];
+    size_t n = strlen(pin);
+    if (n > sizeof(bytes)) {
+        n = sizeof(bytes);
+    }
+    for (size_t i = 0; i < n; i++) {
+        bytes[i] = (uint8_t)pin[i];
+    }
+    return (int)chiaki_session_set_login_pin(&gs_session, bytes, n);
+}
+
 void gs_chiaki_disconnect(void)
 {
     if (!gs_session_live) {
@@ -342,6 +359,7 @@ int gs_chiaki_connect(const char *host, const char *regist_key_hex,
     (void)host; (void)regist_key_hex; (void)psn_account_id_b64; (void)ps5; (void)cb; (void)user;
     return -5;
 }
+int gs_chiaki_set_pin(const char *pin) { (void)pin; return -1; }
 void gs_chiaki_disconnect(void) {}
 void gs_chiaki_set_engine(void *engine_session) { (void)engine_session; }
 void gs_chiaki_decoded_stats(int *decoded, int *samples)

@@ -38,6 +38,9 @@ int gs_chiaki_connect(const char *host, const char *regist_key_hex,
                       const char *psn_account_id_b64, int ps5,
                       gs_event_cb cb, void *user);
 
+/// 提交主机屏幕上显示的 4 位配对码
+int gs_chiaki_set_pin(const char *pin);
+
 void gs_chiaki_disconnect(void);
 
 /// 把串流解码出的 PCM 直接推给识别引擎（传 GS_Session 指针，可为 NULL 关闭）
