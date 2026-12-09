@@ -190,6 +190,7 @@ final class AppModel: ObservableObject {
     private var npcCues: [Cue] = []
     private var npcPos: Double = 0
     private var npcStamp: TimeInterval = 0
+    private var npcVisibleSince: TimeInterval = 0
     private var npcToken = 0
 
     // 警用缓冲
@@ -429,6 +430,9 @@ final class AppModel: ObservableObject {
                     appendPoliceLine(r)
                 } else {
                     ensureNPCTrack(lib: r.libIndex, track: r.trackN, pos: r.pos)
+                    // 引擎每次上报前景位置时刷新锚点，位置才会自然前进
+                    npcPos = r.pos
+                    npcStamp = ProcessInfo.processInfo.systemUptime
                 }
             } else {
                 npcCue = nil
@@ -600,14 +604,19 @@ final class AppModel: ObservableObject {
             }
         }
 
-        if npcCue != nil, now - npcStamp > 12.0 {
-            npcCue = nil
+        if npcCue != nil {
+            if npcVisibleSince == 0 { npcVisibleSince = now }
+            if now - npcVisibleSince > 8.0 {   // 最多连显 8 秒
+                npcCue = nil
+                npcVisibleSince = 0
+            }
+        } else {
+            npcVisibleSince = 0
         }
         if npcTrackN > 0, !npcCues.isEmpty {
             let pos = npcPos + (now - npcStamp)
             let cue = Self.cueAt(npcCues, pos: pos)
             if cue != npcCue { npcCue = cue }
-            if cue != nil { npcStamp = now }
         }
 
         prunePoliceLines()
