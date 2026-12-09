@@ -251,7 +251,12 @@ struct GiantSubtitleView: View {
     private var primaryIsNpc: Bool { npcText != nil }
 
     /// 警用 + 电台同时出现：警用升到中央大字，电台退到左下角
-    private var policeMainMode: Bool { !model.policeLines.isEmpty && radioText != nil }
+    private var policeMainMode: Bool {
+        // 只有"警用正在播报（3 秒内）且电台也有内容"时才切换布局；
+        // 否则一律保持原样式（警用留在底部列表）
+        guard radioText != nil, let newest = model.policeLines.first else { return false }
+        return newest.age < 3.0
+    }
 
     /// 中央显示的警用行（最多两行，最新在前）
     private var policeCenterLines: [PoliceLine] { Array(model.policeLines.prefix(2)) }
