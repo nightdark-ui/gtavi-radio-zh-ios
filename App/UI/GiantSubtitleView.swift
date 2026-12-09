@@ -62,6 +62,9 @@ struct GiantSubtitleView: View {
     private let npcPink = Color(red: 1.0, green: 0.72, blue: 0.84)
     private let radioYellow = Color(red: 1.0, green: 0.91, blue: 0.60)
     private let radioBlue = Color(red: 0.62, green: 0.84, blue: 1.0)
+    /// 左上角音源指示：粉=串流，黄=麦克风
+    private let streamPink = Color(red: 1.0, green: 0.42, blue: 0.66)
+    private let micYellow = Color(red: 1.0, green: 0.82, blue: 0.30)
 
     var body: some View {
         VStack(spacing: 0) {
@@ -241,8 +244,13 @@ struct GiantSubtitleView: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 10) {
                 Circle()
-                    .fill(model.phase.dotColor)
+                    .fill(model.streamingActive ? streamPink : micYellow)
                     .frame(width: 9, height: 9)
+
+                Text(model.streamingActive ? "串流" : "麦克风")
+                    .font(.system(size: barSize * 0.8, weight: .semibold))
+                    .foregroundStyle(model.streamingActive ? streamPink : micYellow)
+                    .lineLimit(1)
 
                 if !model.hudLine1.isEmpty {
                     Text(model.hudLine1)
@@ -251,10 +259,12 @@ struct GiantSubtitleView: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                 } else {
-                    Text(model.station.isEmpty ? model.phase.label : model.station)
-                        .font(.system(size: barSize, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.86))
-                        .lineLimit(1)
+                    if !model.station.isEmpty {
+                        Text(model.station)
+                            .font(.system(size: barSize, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.86))
+                            .lineLimit(1)
+                    }
                     if !model.trackTitle.isEmpty, model.trackTitle != model.station {
                         Text(model.trackTitle)
                             .font(.system(size: barSize * 0.8))
