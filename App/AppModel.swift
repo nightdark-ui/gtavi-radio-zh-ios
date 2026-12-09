@@ -249,7 +249,7 @@ final class AppModel: ObservableObject {
             }
         } catch {
             phase = .error
-            statusText = "音频恢复失败（\((error as NSError).code)）"
+            self.statusText = "音频恢复失败（\((error as NSError).code)）"
         }
     }
 
@@ -281,7 +281,7 @@ final class AppModel: ObservableObject {
             startTimers()
         } catch {
             phase = .error
-            statusText = "音频恢复失败（\((error as NSError).code)）"
+            self.statusText = "音频恢复失败（\((error as NSError).code)）"
         }
     }
 
@@ -311,7 +311,7 @@ final class AppModel: ObservableObject {
                     self.beginSession(rate: rate)
                 } catch {
                     self.phase = .error
-                    statusText = "音频恢复失败（\((error as NSError).code)）"
+                    self.statusText = "音频恢复失败（\((error as NSError).code)）"
                 }
             }
         }
@@ -675,7 +675,7 @@ final class AppModel: ObservableObject {
             startTimers()
         } catch {
             phase = .error
-            statusText = "音频恢复失败（\((error as NSError).code)）"
+            self.statusText = "音频恢复失败（\((error as NSError).code)）"
         }
     }
 
