@@ -17,10 +17,26 @@ struct GiantSubtitleView: View {
     // 字号按屏幕宽度比例换算：iPad 11"（1210pt）保持 132 / 54 / 38 / 22，
     // iPhone 横屏（844pt）自动缩到约 91 / 38 / 26 / 15，竖屏再按比例缩。
     private var width: CGFloat { size.width }
-    private var mainSize: CGFloat { min(max(width * 0.108, 44), 132) * scale }
-    private var npcSize: CGFloat { min(max(width * 0.045, 20), 54) * scale }
-    private var subSize: CGFloat { min(max(width * 0.031, 14), 38) * scale }
-    private var policeSize: CGFloat { min(max(width * 0.021, 14), 26) * scale }
+    /// 有警用播报时：警用放大、其它缩小，避免互相遮挡
+    private var policeActive: Bool { !model.policeLines.isEmpty }
+
+    private var mainSize: CGFloat {
+        let base = min(max(width * 0.108, 44), 132) * scale
+        return policeActive ? base * 0.84 : base
+    }
+    private var npcSize: CGFloat {
+        let base = min(max(width * 0.045, 20), 54) * scale
+        return policeActive ? base * 0.88 : base
+    }
+    private var subSize: CGFloat {
+        let base = min(max(width * 0.031, 14), 38) * scale
+        return policeActive ? base * 0.88 : base
+    }
+    private var policeSize: CGFloat {
+        policeActive
+            ? min(max(width * 0.028, 17), 34) * scale
+            : min(max(width * 0.021, 14), 26) * scale
+    }
     private var barSize: CGFloat { min(max(width * 0.016, 13), 20) * scale }
     private var horizontalMargin: CGFloat { max(18, size.width * 0.023) }
     private let amber = Color(red: 0.886, green: 0.612, blue: 0.157)
@@ -349,7 +365,7 @@ struct GiantSubtitleView: View {
     // MARK: - 警用列表
 
     private var policeList: some View {
-        VStack(alignment: .leading, spacing: policeSize * 0.5) {
+        VStack(alignment: .leading, spacing: policeSize * 0.42) {
             ForEach(Array(model.policeLines.enumerated()), id: \.element.id) { index, line in
                 HStack(spacing: 12) {
                     RoundedRectangle(cornerRadius: 2)
