@@ -71,6 +71,9 @@ struct EngineConfig {
 /// 与 Android 端 pack 列表顺序一致，字幕查询才能对上号。
 final class EngineCore {
     private var session: OpaquePointer?
+    private var sessionB: OpaquePointer?
+    /// 双会话并行：A=电台/音乐，B=本地人/警用
+    var multiEngine = true
 
     /// 供串流音频直接推入（P4）
     var sessionHandle: OpaquePointer? { session }
@@ -192,36 +195,72 @@ final class EngineCore {
     func makeSession(rate: Double, channels: Int32) -> Bool {
         destroySession()
         guard !indices.isEmpty else { return false }
-        guard let s = gs_session_new() else { return false }
 
+        // 按角色分流：0=背景(电台/音乐) → A；1=本地人、2=警用 → B
+        var primary: [(OpaquePointer, Int32)] = []
+        var secondary: [(OpaquePointer, Int32)] = []
         for (i, idx) in indices.enumerated() {
-            gs_session_add_index(s, idx, roles[i])
+            let role = roles[i]
+            if multiEngine && (role == 1 || role == 2) {
+                secondary.append((idx, role))
+            } else {
+                primary.append((idx, role))
+            }
+        }
+        if primary.isEmpty {
+            // 全在 B 里（比如只开了本地人）：A 也放一份，保证主字幕有源
+            primary = secondary
+            secondary = []
         }
 
+        guard let a = buildSession(indexes: primary, rate: rate, channels: channels, withNpc: false, withPolice: false) else {
+            return false
+        }
+        session = a
+
+        if !secondary.isEmpty {
+            guard let b = buildSession(indexes: secondary, rate: rate, channels: channels, withNpc: true, withPolice: true) else {
+                gs_session_destroy(a)
+                session = nil
+                return false
+            }
+            sessionB = b
+        }
+
+        sampleRate = rate
+        self.channels = channels
+        apply(config)
+        NSLog("[gs] sessions: A=%d lib(s) B=%d lib(s) multi=%d",
+              primary.count, secondary.count, multiEngine ? 1 : 0)
+        return true
+    }
+
+    private func buildSession(indexes: [(OpaquePointer, Int32)], rate: Double, channels: Int32,
+                              withNpc: Bool, withPolice: Bool) -> OpaquePointer? {
+        guard let s = gs_session_new() else { return nil }
+        for (idx, role) in indexes {
+            gs_session_add_index(s, idx, role)
+        }
         var err = [CChar](repeating: 0, count: 512)
         guard gs_session_prepare(s, Int32(rate.rounded()), channels, &err, err.count) != 0 else {
             NSLog("[gs] session prepare failed: %@", String(cString: err))
             gs_session_destroy(s)
-            return false
+            return nil
         }
-
-        // NPC 上下文库（GSCNV1）
-        for (i, url) in conversations.enumerated() where i < roles.count && roles[i] == 1 {
-            guard let url else { continue }
-            var convErr = [CChar](repeating: 0, count: 512)
-            let ok = url.path.withCString {
-                gs_session_attach_npc_conversations(s, $0, &convErr, convErr.count)
+        if withNpc {
+            for (i, url) in conversations.enumerated() where i < roles.count && roles[i] == 1 {
+                guard let url else { continue }
+                var convErr = [CChar](repeating: 0, count: 512)
+                let ok = url.path.withCString {
+                    gs_session_attach_npc_conversations(s, $0, &convErr, convErr.count)
+                }
+                NSLog("[gs] attach GSCNV1 %@ -> %d %@", url.lastPathComponent, ok, String(cString: convErr))
             }
-            NSLog("[gs] attach GSCNV1 %@ -> %d %@", url.lastPathComponent, ok, String(cString: convErr))
         }
-
-        attachPoliceIfNeeded(to: s)
-
-        session = s
-        sampleRate = rate
-        self.channels = channels
-        apply(config)
-        return true
+        if withPolice {
+            attachPoliceIfNeeded(to: s)
+        }
+        return s
     }
 
     private func attachPoliceIfNeeded(to s: OpaquePointer) {
@@ -260,28 +299,31 @@ final class EngineCore {
     }
 
     private func apply(_ cfg: EngineConfig) {
-        guard let s = session else { return }
-        gs_session_configure(s, cfg.silenceDb, cfg.minVotes, cfg.margin, cfg.micGain)
-        gs_session_configure_advanced(s, cfg.sensitivity, cfg.micPolicy)
+        for s in [session, sessionB].compactMap({ $0 }) {
+            gs_session_configure(s, cfg.silenceDb, cfg.minVotes, cfg.margin, cfg.micGain)
+            gs_session_configure_advanced(s, cfg.sensitivity, cfg.micPolicy)
+        }
     }
 
     func reset() {
-        guard let s = session else { return }
-        gs_session_reset(s)
+        for s in [session, sessionB].compactMap({ $0 }) {
+            gs_session_reset(s)
+        }
     }
 
     private func destroySession() {
-        if let s = session {
-            gs_session_destroy(s)
-        }
+        if let s = session { gs_session_destroy(s) }
+        if let b = sessionB { gs_session_destroy(b) }
         session = nil
+        sessionB = nil
     }
 
     // MARK: - 实时音频（音频线程调用）
 
     func push(_ pcm: UnsafePointer<Float>, frames: Int) {
-        guard let s = session, frames > 0 else { return }
-        gs_session_push_interleaved_float(s, pcm, frames)
+        guard frames > 0 else { return }
+        if let s = session { gs_session_push_interleaved_float(s, pcm, frames) }
+        if let b = sessionB { gs_session_push_interleaved_float(b, pcm, frames) }
     }
 
     // MARK: - 工作线程
@@ -290,6 +332,14 @@ final class EngineCore {
         guard let s = session else { return nil }
         var snap = GS_StepSnapshot()
         gs_session_step(s, ProcessInfo.processInfo.systemUptime, &snap)
+        return StepResult(snap)
+    }
+
+    /// B 会话（本地人/警用）的单步结果
+    func stepSecondary() -> StepResult? {
+        guard let b = sessionB else { return nil }
+        var snap = GS_StepSnapshot()
+        gs_session_step(b, ProcessInfo.processInfo.systemUptime, &snap)
         return StepResult(snap)
     }
 

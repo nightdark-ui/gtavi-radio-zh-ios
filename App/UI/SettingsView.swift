@@ -68,6 +68,18 @@ struct SettingsView: View {
                 Slider(value: $model.settings.verticalOffset, in: -240...240, step: 10)
             }
 
+            Toggle(isOn: Binding(
+                get: { model.settings.multiEngine },
+                set: { model.settings.multiEngine = $0; model.applySettings() }
+            )) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("多引擎并行")
+                    Text("电台与本地人各跑一个引擎，同时播报时两路都能显示（更吃 CPU）")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+            }
+
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
                     Text("字号倍率")

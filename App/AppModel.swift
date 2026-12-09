@@ -376,10 +376,12 @@ final class AppModel: ObservableObject {
             guard let self else { return }
             self.ticks += 1
             let result = self.core.step()
+            let secondary = self.core.stepSecondary()
             let wantReport = (self.ticks % 8 == 0)
             let report = wantReport ? self.core.debugReport() : ""
             DispatchQueue.main.async {
                 if let result { self.apply(result) }
+                if let secondary { self.applySecondary(secondary) }
                 if wantReport, !report.isEmpty { self.debugReport = report }
             }
         }
@@ -435,7 +437,7 @@ final class AppModel: ObservableObject {
                     npcPos = r.pos
                     npcStamp = ProcessInfo.processInfo.systemUptime
                 }
-            } else {
+            } else if !core.multiEngine {
                 npcCue = nil
                 npcLib = -1
                 npcTrackN = -1
@@ -468,9 +470,29 @@ final class AppModel: ObservableObject {
                 trackTitle = ""
                 prevCue = nil
                 nextCue = nil
-                npcCue = nil
-                policeLines = []
+                if !core.multiEngine {
+                    npcCue = nil
+                    policeLines = []
+                }
             }
+        }
+    }
+
+    /// B 会话（本地人/警用）结果
+    private func applySecondary(_ r: StepResult) {
+        guard r.state == 2, r.trackN > 0 else {
+            npcCue = nil
+            npcLib = -1
+            npcTrackN = -1
+            npcCues = []
+            return
+        }
+        if r.libIndex == core.policeLibIndex {
+            appendPoliceLine(r)
+        } else {
+            ensureNPCTrack(lib: r.libIndex, track: r.trackN, pos: r.pos)
+            npcPos = r.pos
+            npcStamp = ProcessInfo.processInfo.systemUptime
         }
     }
 
@@ -710,6 +732,7 @@ final class AppModel: ObservableObject {
             let rate = try capture.restartTap()
             tapRestarts += 1
             if core.sampleRate == 0 || abs(core.sampleRate - rate) > 1 {
+                core.multiEngine = settings.multiEngine
                 _ = core.makeSession(rate: rate, channels: 1)
                 sessionBuilds += 1
             }
