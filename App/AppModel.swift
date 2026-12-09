@@ -947,11 +947,20 @@ final class AppModel: ObservableObject {
     func scanHosts() {
         guard !discovering else { return }
         discovering = true
+        // 兜底：8 秒后无论发现线程是否返回都解除"扫描中"
+        DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak self] in
+            guard let self, self.discovering else { return }
+            self.discovering = false
+            self.streamingLog = "扫描超时：iOS 需要对「本地网络」授权，且广播可能被系统限制；请直接填主机 IP 连接"
+        }
         DispatchQueue.global(qos: .userInitiated).async {
             let hosts = ChiakiStreamingClient.discover(timeoutMs: 3_000)
             DispatchQueue.main.async {
                 self.discoveredHosts = hosts
                 self.discovering = false
+                if hosts.isEmpty {
+                    self.streamingLog = "未发现主机：可手动填 IP（如 192.168.50.231）后点连接"
+                }
             }
         }
     }
