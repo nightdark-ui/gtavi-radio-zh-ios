@@ -85,6 +85,7 @@ final class AppModel: ObservableObject {
     @Published var tapRestarts = 0
     @Published var policeStatus = "未安装"
     @Published var policeHits = 0
+    @Published var policeImportLog = ""
     @Published var inputName = "内置麦克风"
     var inputDescription: String { capture.sessionDescription }
 
@@ -784,6 +785,44 @@ final class AppModel: ObservableObject {
     }
 
     // MARK: - 警用扩展包
+
+    /// 从「文件 App → 我的 iPad → 字幕」导入警用包（固定文件名，免选择器）
+    func importPoliceFromDocuments() {
+        policeImportLog = "检查中…"
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            guard let self else { return }
+            do {
+                if try PolicePackImporter.installFromDroppedFolder() {
+                    DispatchQueue.main.async {
+                        self.policeImportLog = "已安装（解压好的 police 文件夹）"
+                        self.refreshPoliceStatus()
+                    }
+                    return
+                }
+                guard let zip = PolicePackImporter.droppedZip else {
+                    DispatchQueue.main.async {
+                        self.policeImportLog = "没找到文件。请把 police-pack.zip 放到「文件 App → 我的 iPad → 字幕」根目录"
+                    }
+                    return
+                }
+                DispatchQueue.main.async { self.policeImportLog = "开始解压 \(zip.lastPathComponent)…" }
+                let importer = PolicePackImporter()
+                try importer.importPack(from: zip) { status in
+                    DispatchQueue.main.async {
+                        self.policeImportLog = String(format: "解压中 %.0f%%", status.fraction * 100)
+                    }
+                }
+                DispatchQueue.main.async {
+                    self.policeImportLog = "导入完成"
+                    self.refreshPoliceStatus()
+                }
+            } catch {
+                DispatchQueue.main.async {
+                    self.policeImportLog = "导入失败：\(error.localizedDescription)"
+                }
+            }
+        }
+    }
 
     func refreshPoliceStatus() {
         policeInstalled = PolicePackImporter.isInstalled()

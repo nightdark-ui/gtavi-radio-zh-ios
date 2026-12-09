@@ -432,6 +432,20 @@ struct SettingsView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
+            VStack(alignment: .leading, spacing: 6) {
+                Button("从「文件 App → 字幕」导入警用包") {
+                    model.importPoliceFromDocuments()
+                }
+                .buttonStyle(.bordered)
+                Text("把 police-pack.zip 放到「文件 App → 我的 iPad → 字幕」根目录，或放解压后的 police 文件夹")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                if !model.policeImportLog.isEmpty {
+                    Text(model.policeImportLog)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
             HStack {
                 Text("警用库")
                 Spacer()

@@ -74,6 +74,46 @@ final class PolicePackImporter {
         return (object["tracks"] as? Int ?? 0, object["cues"] as? Int ?? 0)
     }
 
+    // MARK: - 固定落盘目录（免文件选择器）
+
+    /// 用户在「文件 App → 我的 iPad → 字幕」里能看到的目录
+    static var documentsDir: URL {
+        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+    }
+
+    /// 约定文件名（任选其一放 Documents 根目录）
+    static let droppedZipNames = ["police-pack.zip", "GTA6PolicePack.zip", "police.zip"]
+
+    static var droppedZip: URL? {
+        let fm = FileManager.default
+        for name in droppedZipNames {
+            let url = documentsDir.appendingPathComponent(name)
+            if fm.fileExists(atPath: url.path) { return url }
+        }
+        if let items = try? fm.contentsOfDirectory(at: documentsDir, includingPropertiesForKeys: nil) {
+            return items.first { $0.pathExtension.lowercased() == "zip" }
+        }
+        return nil
+    }
+
+    /// 也可以直接放一个解压好的 police 文件夹
+    static var droppedFolder: URL? {
+        let url = documentsDir.appendingPathComponent("police", isDirectory: true)
+        return FileManager.default.fileExists(atPath: url.appendingPathComponent("manifest.json").path) ? url : nil
+    }
+
+    /// 把 Documents/police 直接搬成正式安装目录（无需解压，秒完成）
+    @discardableResult
+    static func installFromDroppedFolder() throws -> Bool {
+        guard let src = droppedFolder else { return false }
+        let fm = FileManager.default
+        try fm.createDirectory(at: packsRoot, withIntermediateDirectories: true)
+        if fm.fileExists(atPath: policeDir.path) { try fm.removeItem(at: policeDir) }
+        try fm.copyItem(at: src, to: policeDir)
+        try? fm.removeItem(at: src)
+        return true
+    }
+
     // MARK: - 导入
 
     func importPack(from url: URL, progress: @escaping (Status) -> Void) throws {
