@@ -27,9 +27,9 @@ struct GiantSubtitleView: View {
     /// 手机与平板分开排版：手机上警情卡放下方右侧、更小
     private var isPhoneIdiom: Bool { UIDevice.current.userInterfaceIdiom == .phone }
     private var cardWidth: CGFloat { isPhoneIdiom ? 168 : 232 }
-    private var cardKeySize: CGFloat { isPhoneIdiom ? 10 : 11 }
-    private var cardValueSize: CGFloat { isPhoneIdiom ? 13 : 15 }
-    private var cardMaxRows: Int { isPhoneIdiom ? 5 : 6 }
+    private var cardKeySize: CGFloat { isPhoneIdiom ? 9.5 : 11 }
+    private var cardValueSize: CGFloat { isPhoneIdiom ? 12 : 15 }
+    private var cardMaxRows: Int { model.hudRows.count }
     /// 手机屏幕小，按重要性重排，避免把"位置/载具/支援"挤掉
     private var cardRowsSorted: [HUDRow] {
         guard isPhoneIdiom else { return model.hudRows }
@@ -74,38 +74,32 @@ struct GiantSubtitleView: View {
 
     /// 右侧详细警情卡（仅 iPad 宽屏）
     private var hudCard: some View {
-        VStack(alignment: .leading, spacing: 7) {
+        VStack(alignment: .leading, spacing: isPhoneIdiom ? 4.5 : 7) {
             HStack(spacing: 6) {
                 Circle().fill(amber).frame(width: 6, height: 6)
                 Text("警情")
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(amber)
             }
-            ForEach(cardRowsSorted.prefix(cardMaxRows)) { row in
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(row.key)
-                        .font(.system(size: cardKeySize))
-                        .foregroundStyle(.white.opacity(0.35))
-                    Text(row.value)
-                        .font(.system(size: cardValueSize))
-                        .foregroundStyle(.white.opacity(0.92))
-                        .lineLimit(2)
-                        .fixedSize(horizontal: false, vertical: true)
+            ScrollView(.vertical, showsIndicators: false) {
+                VStack(alignment: .leading, spacing: isPhoneIdiom ? 4.5 : 7) {
+                    ForEach(cardRowsSorted) { row in
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(row.key)
+                                .font(.system(size: cardKeySize))
+                                .foregroundStyle(.white.opacity(0.35))
+                            Text(row.value)
+                                .font(.system(size: cardValueSize))
+                                .foregroundStyle(.white.opacity(0.92))
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
                 }
             }
+            .frame(maxHeight: size.height * (isPhoneIdiom ? 0.42 : 0.52))
         }
-        .padding(13)
+        .padding(isPhoneIdiom ? 9 : 13)
         .frame(width: cardWidth, alignment: .leading)
-        .overlay(alignment: .bottomTrailing) {
-            let hidden = model.hudRows.count - cardMaxRows
-            if hidden > 0 {
-                Text("+\(hidden)")
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.45))
-                    .padding(.trailing, 8)
-                    .padding(.bottom, 6)
-            }
-        }
         .background(
             RoundedRectangle(cornerRadius: 14)
                 .fill(Color.black.opacity(0.55))
