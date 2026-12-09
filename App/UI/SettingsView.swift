@@ -76,7 +76,7 @@ struct SettingsView: View {
                         .foregroundStyle(.secondary)
                 }
                 Slider(value: $model.settings.fontScale, in: 0.8...1.4, step: 0.05)
-                Text("基准：主字幕 132pt · 路人 54pt · 上下句 38pt")
+                Text("基准：主字幕 132pt · 本地人 54pt · 上下句 38pt")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
             }
@@ -225,7 +225,7 @@ struct SettingsView: View {
         Section("资源库") {
             Toggle("电台节目", isOn: packBinding(\.enableRadio))
             Toggle("电台音乐", isOn: packBinding(\.enableMusic))
-            Toggle("路人 NPC", isOn: packBinding(\.enableNpc))
+            Toggle("本地人 NPC", isOn: packBinding(\.enableNpc))
             if !model.packsLoaded.isEmpty {
                 Text("已加载：" + model.packsLoaded.joined(separator: "、"))
                     .font(.caption)

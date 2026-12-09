@@ -18,7 +18,7 @@ enum PackCatalog {
         switch id {
         case "radio": return "电台节目"
         case "music": return "电台音乐"
-        case "npc":   return "路人 NPC"
+        case "npc":   return "本地人 NPC"
         case "police": return "警用电台"
         default: return id
         }

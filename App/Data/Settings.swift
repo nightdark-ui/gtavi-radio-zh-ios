@@ -14,7 +14,7 @@ enum LanguageMode: String, Codable, CaseIterable, Identifiable {
 
 /// 屏幕布局：iPad 当副屏独立看字幕，所以默认是"巨幕大字"
 enum LayoutPreset: String, Codable, CaseIterable, Identifiable {
-    case giant        // E1：主字幕 132pt + 上下句 + 路人 + 警用淡入
+    case giant        // E1：主字幕 132pt + 上下句 + 本地人 + 警用淡入
     case giantNoPrev  // E1s：去掉上下句，字最大
     case split        // F：上下分区
     case rails        // E3：右侧警用栏

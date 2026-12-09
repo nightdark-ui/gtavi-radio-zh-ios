@@ -272,7 +272,7 @@ struct GiantSubtitleView: View {
     /// 带颜色的前缀（路人=浅粉，警察无线电=浅黄）
     private var mainAttributed: AttributedString {
         if let npc = model.npcCue, !npc.zh.isEmpty, !npc.zh.isEmpty {
-            var pre = AttributedString("路人：")
+            var pre = AttributedString("本地人：")
             pre.foregroundColor = npcPink
             var body = AttributedString(npc.zh)
             body.foregroundColor = .white
@@ -349,7 +349,7 @@ struct GiantSubtitleView: View {
     /// 路人台词统一带前缀：说话人未知时用「路人：」
     private func displayText(_ cue: Cue) -> String {
         let speaker = AppModel.localizedSpeaker(cue.speaker)
-        let prefix = speaker.isEmpty ? "路人" : speaker
+        let prefix = speaker.isEmpty ? "本地人" : speaker
         return "\(prefix)：\(cue.zh)"
     }
 }
