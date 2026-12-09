@@ -82,6 +82,7 @@ final class EngineCore {
     var mode: EngineMode = .quad
     /// 最近一次会话构建的说明（回退/降级时给 UI 提示）
     private(set) var lastSessionNote = ""
+    private(set) var lastBuildErrors: [String] = []
     var multiEngine: Bool { mode != .single }
 
     /// 供串流音频直接推入（P4）
@@ -235,19 +236,18 @@ final class EngineCore {
             built[id] = s
         }
 
-        // 警用包没有 mmap 索引：单独建一个"只有警用"的会话
+        // 警用包没有 mmap 索引：挂到本地人会话（零索引会话会崩溃，不建）
         if policeSpec != nil {
-            if let policeSession = buildSession(indexes: [], rate: rate, channels: channels,
-                                                withNpc: false, withPolice: true) {
-                built["police"] = policeSession
-            } else if let npcSession = built["npc"] {
-                NSLog("[gs] police-only session failed, attaching to npc session")
+            if let npcSession = built["npc"] {
+                NSLog("[gs] attaching police to npc session")
                 attachPoliceIfNeeded(to: npcSession)
+            } else if let anySession = built["radio"] ?? built["music"] {
+                NSLog("[gs] no npc session, attaching police to background session")
+                attachPoliceIfNeeded(to: anySession)
             }
         }
 
         guard !built.isEmpty else {
-            // 回退时必须把档位也切回单会话，否则 AppModel 仍按四会话取字幕（会丢本地人/警用）
             mode = .single
             lastSessionNote = "四会话初始化失败，已自动回退为单会话"
             NSLog("[gs] quad mode produced no session, falling back to single")
@@ -271,13 +271,18 @@ final class EngineCore {
                               withNpc: Bool, withPolice: Bool) -> OpaquePointer? {
         // 警用会话可以没有索引（只挂 police）
         if indexes.isEmpty && !withPolice { return nil }
-        guard let s = gs_session_new() else { return nil }
+        guard let s = gs_session_new() else {
+            lastBuildErrors.append("gs_session_new 返回 NULL（内存不足）")
+            return nil
+        }
         for (idx, role) in indexes {
             gs_session_add_index(s, idx, role)
         }
         var err = [CChar](repeating: 0, count: 512)
         guard gs_session_prepare(s, Int32(rate.rounded()), channels, &err, err.count) != 0 else {
-            NSLog("[gs] session prepare failed: %@", String(cString: err))
+            let message = String(cString: err)
+            NSLog("[gs] session prepare failed: %@", message)
+            lastBuildErrors.append("prepare(rate=\(Int(rate)) ch=\(channels)): \(message.isEmpty ? "无错误信息" : message)")
             gs_session_destroy(s)
             return nil
         }
