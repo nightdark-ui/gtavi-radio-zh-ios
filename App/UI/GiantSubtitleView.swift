@@ -22,6 +22,8 @@ struct GiantSubtitleView: View {
     private var barSize: CGFloat { min(max(width * 0.016, 13), 20) * scale }
     private var horizontalMargin: CGFloat { max(18, size.width * 0.023) }
     private let amber = Color(red: 0.886, green: 0.612, blue: 0.157)
+    private let npcPink = Color(red: 1.0, green: 0.72, blue: 0.84)
+    private let radioYellow = Color(red: 1.0, green: 0.91, blue: 0.60)
 
     var body: some View {
         VStack(spacing: 0) {
@@ -172,7 +174,7 @@ struct GiantSubtitleView: View {
 
     private var npcText: String? {
         guard let npc = model.npcCue, !npc.zh.isEmpty else { return nil }
-        return displayText(npc)
+        return npc.zh
     }
 
     private var radioText: String? {
@@ -247,11 +249,25 @@ struct GiantSubtitleView: View {
 
     // MARK: - 主字幕
 
+    /// 带颜色的前缀（路人=浅粉，警察无线电=浅黄）
+    private var mainAttributed: AttributedString {
+        if let npc = model.npcCue, !npc.zh.isEmpty, !npc.zh.isEmpty {
+            var pre = AttributedString("路人：")
+            pre.foregroundColor = npcPink
+            var body = AttributedString(npc.zh)
+            body.foregroundColor = .white
+            return pre + body
+        }
+        var body = AttributedString(mainText)
+        body.foregroundColor = .white
+        return body
+    }
+
     private var mainLine: some View {
         let text = mainText
         let fitted = fitSize(text, base: mainSize, maxLines: 2)
         let lines = fitSize(text, base: mainSize, maxLines: 2) < mainSize ? 2 : lineCount(text, base: mainSize)
-        return Text(text)
+        return Text(mainAttributed)
             .font(.system(size: fitted, weight: .bold))
             .foregroundStyle(model.displayCue == nil ? .white.opacity(0.42) : .white)
             .multilineTextAlignment(.center)
@@ -282,12 +298,10 @@ struct GiantSubtitleView: View {
                         .fill(amber.opacity(0.9))
                         .frame(width: 4, height: 24)
 
-                    if !line.speaker.isEmpty {
-                        Text(line.speaker)
-                            .font(.system(size: policeSize * 0.85, weight: .semibold))
-                            .foregroundStyle(amber)
-                            .lineLimit(1)
-                    }
+                    Text(line.speaker.isEmpty ? "警察无线电：" : "警察无线电·\(line.speaker)：")
+                        .font(.system(size: policeSize * 0.85, weight: .semibold))
+                        .foregroundStyle(radioYellow)
+                        .lineLimit(1)
 
                     Text(line.zh.isEmpty ? line.src : line.zh)
                         .font(.system(size: fitSize(line.zh.isEmpty ? line.src : line.zh, base: policeSize, maxLines: 2), weight: .regular))
