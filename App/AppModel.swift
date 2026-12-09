@@ -877,6 +877,16 @@ final class AppModel: ObservableObject {
         }
     }
 
+    /// 切换多引擎档位（需要重建会话）
+    func setMultiEngine(_ on: Bool) {
+        guard settings.multiEngine != on else { return }
+        settings.multiEngine = on
+        SettingsStore.save(settings)
+        core.multiEngine = on
+        guard started, !streamingActive else { return }
+        bootstrap()
+    }
+
     private func stopCaptureForStreaming() {
         capture.onFrames = nil
         capture.stop()

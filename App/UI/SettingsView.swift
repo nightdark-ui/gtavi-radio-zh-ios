@@ -70,7 +70,7 @@ struct SettingsView: View {
 
             Toggle(isOn: Binding(
                 get: { model.settings.multiEngine },
-                set: { model.settings.multiEngine = $0; model.applySettings() }
+                set: { model.setMultiEngine($0) }
             )) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("多引擎并行")
