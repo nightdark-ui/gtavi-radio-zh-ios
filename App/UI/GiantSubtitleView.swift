@@ -123,6 +123,7 @@ struct GiantSubtitleView: View {
                     .lineLimit(2)
                     .minimumScaleFactor(0.6)
                     .frame(maxWidth: .infinity)
+                    .padding(.bottom, 2)
             }
 
             if !primaryIsNpc, model.settings.layout.usesPrevNext, let prev = model.prevCue, !prev.zh.isEmpty {
@@ -321,8 +322,8 @@ struct GiantSubtitleView: View {
             .lineLimit(lines)
             .minimumScaleFactor(0.5)
             .shadow(color: .black.opacity(0.85), radius: 10, x: 0, y: 4)
-            .frame(maxWidth: .infinity, minHeight: fitted * 1.1)
-            .padding(.top, 8)
+            .frame(maxWidth: .infinity, minHeight: primaryIsNpc ? fitted * 1.02 : fitted * 1.1)
+            .padding(.top, (primaryIsNpc && secondaryRadioText != nil) ? 2 : 8)
     }
 
     private var mainText: String {
