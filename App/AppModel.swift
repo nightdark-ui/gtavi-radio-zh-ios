@@ -101,6 +101,7 @@ final class AppModel: ObservableObject {
     @Published var streamingActive = false
     @Published var savedRegistKey = UserDefaults.standard.string(forKey: "gs.registKey") ?? ""
     @Published var savedMorning = UserDefaults.standard.string(forKey: "gs.morning") ?? ""
+    @Published var savedHostAddress = UserDefaults.standard.string(forKey: "gs.hostAddr") ?? ""
     @Published var savedPsnId = UserDefaults.standard.string(forKey: "gs.psnId") ?? ""
     @Published var streamingLog = ""
 
@@ -803,16 +804,20 @@ final class AppModel: ObservableObject {
         return info.title
     }
 
-    /// 开始串流：停麦克风，音频改由 PS5 串流提供
-    func startStreaming(host: DiscoveredHost, registKey: String, onEvent: @escaping (String) -> Void) {
+    /// 开始串流（手动地址：Tailscale 子网路由 / 手动填 IP 时使用）
+    func startStreaming(address: String, ps5: Bool, registKey: String,
+                        onEvent: @escaping (String) -> Void) {
         stopCaptureForStreaming()
-        lastStreamHost = host
-        streamingLog = "连接 \(host.address)…"
-        _ = ChiakiStreamingClient.connect(host: host.address,
+        savedHostAddress = address
+        UserDefaults.standard.set(address, forKey: "gs.hostAddr")
+        lastStreamHost = DiscoveredHost(id: address, name: address, address: address,
+                                        isPS5: ps5, state: 1, appName: "")
+        streamingLog = "连接 \(address)…"
+        _ = ChiakiStreamingClient.connect(host: address,
                                           registKey: registKey,
                                           morning: savedMorning,
                                           psnAccountId: "",
-                                          ps5: host.isPS5,
+                                          ps5: ps5,
                                           engine: core.sessionHandle,
                                           onEvent: { [weak self] message in
                                               self?.handleStreamingEvent(message)
@@ -820,6 +825,13 @@ final class AppModel: ObservableObject {
                                           })
     }
 
+    /// 开始串流：停麦克风，音频改由 PS5 串流提供
+    func startStreaming(host: DiscoveredHost, registKey: String, onEvent: @escaping (String) -> Void) {
+        savedHostAddress = host.address
+        UserDefaults.standard.set(host.address, forKey: "gs.hostAddr")
+        startStreaming(address: host.address, ps5: host.isPS5,
+                       registKey: registKey, onEvent: onEvent)
+    }
     /// 停止串流：断开会话并恢复麦克风
     func stopStreaming() {
         streamRetries = 0

@@ -357,10 +357,12 @@ struct SettingsView: View {
                     .buttonStyle(.bordered)
                     .disabled(model.discoveredHosts.isEmpty)
                     Button(model.streamingActive ? "断开" : "连接") {
-                        guard let host = model.discoveredHosts.first else { return }
                         if model.streamingActive {
                             model.stopStreaming()
-                        } else {
+                        } else if !model.savedHostAddress.isEmpty {
+                            model.startStreaming(address: model.savedHostAddress, ps5: true,
+                                                 registKey: model.savedRegistKey) { _ in }
+                        } else if let host = model.discoveredHosts.first {
                             model.startStreaming(host: host, registKey: model.savedRegistKey) { _ in }
                         }
                     }
@@ -376,6 +378,12 @@ struct SettingsView: View {
                 TextField("配对码 PIN（注册用）", text: $pinText)
                     .textFieldStyle(.roundedBorder)
                     .keyboardType(.numberPad)
+                TextField("主机 IP（手动，Tailscale/跨网段用）", text: Binding(
+                    get: { model.savedHostAddress },
+                    set: { model.savedHostAddress = $0; UserDefaults.standard.set($0, forKey: "gs.hostAddr") }))
+                    .textFieldStyle(.roundedBorder)
+                    .autocorrectionDisabled()
+                    .textInputAutocapitalization(.never)
                 TextField("regist_key（十六进制）", text: Binding(
                     get: { model.savedRegistKey },
                     set: { model.savedRegistKey = $0; UserDefaults.standard.set($0, forKey: "gs.registKey") }))
