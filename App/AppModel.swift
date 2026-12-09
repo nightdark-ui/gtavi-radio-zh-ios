@@ -249,7 +249,7 @@ final class AppModel: ObservableObject {
             }
         } catch {
             phase = .error
-            statusText = "音频会话启动失败：\(error.localizedDescription)"
+            statusText = "音频恢复失败（\((error as NSError).code)）"
         }
     }
 
@@ -281,7 +281,7 @@ final class AppModel: ObservableObject {
             startTimers()
         } catch {
             phase = .error
-            statusText = "麦克风启动失败：\(error.localizedDescription)"
+            statusText = "音频恢复失败（\((error as NSError).code)）"
         }
     }
 
@@ -311,7 +311,7 @@ final class AppModel: ObservableObject {
                     self.beginSession(rate: rate)
                 } catch {
                     self.phase = .error
-                    self.statusText = "音频会话启动失败：\(error.localizedDescription)"
+                    statusText = "音频恢复失败（\((error as NSError).code)）"
                 }
             }
         }
@@ -675,7 +675,7 @@ final class AppModel: ObservableObject {
             startTimers()
         } catch {
             phase = .error
-            statusText = "音频恢复失败：\(error.localizedDescription)"
+            statusText = "音频恢复失败（\((error as NSError).code)）"
         }
     }
 
