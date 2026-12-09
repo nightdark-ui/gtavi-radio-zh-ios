@@ -91,11 +91,11 @@ struct GiantSubtitleView: View {
             if let npc = model.npcCue, !npc.zh.isEmpty, !model.mainIsNpc {
                 VStack(spacing: npcSize * 0.12) {
                     Text(displayText(npc))
-                        .font(.system(size: npcSize, weight: .regular))
+                        .font(.system(size: fitSize(displayText(npc), base: npcSize, maxLines: 2), weight: .regular))
                         .foregroundStyle(.white.opacity(0.86))
                         .multilineTextAlignment(.center)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.55)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.6)
                         .frame(maxWidth: .infinity)
                     if model.settings.language != .zh, !npc.src.isEmpty {
                         Text(npc.src)
@@ -135,10 +135,10 @@ struct GiantSubtitleView: View {
 
             if model.settings.language != .zh, let src = model.displaySource {
                 Text(src)
-                    .font(.system(size: subSize * 0.95, weight: .regular))
+                    .font(.system(size: fitSize(src, base: subSize * 0.95, maxLines: 2), weight: .regular))
                     .foregroundStyle(.white.opacity(0.55))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.55)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.6)
                     .frame(maxWidth: .infinity)
                     .padding(.top, 10)
             }
@@ -153,6 +153,24 @@ struct GiantSubtitleView: View {
                     .padding(.top, 12)
             }
         }
+    }
+
+
+    /// 按文字长度自适应：短句一行保持大字号，长句最多两行并等比缩小
+    private func fitSize(_ text: String, base: CGFloat, maxLines: Int) -> CGFloat {
+        let usable = max(120, size.width - horizontalMargin * 2)
+        let count = CGFloat(max(1, text.count))
+        let perLine = usable / base
+        let lines = ceil(count / max(1, perLine))
+        guard lines > CGFloat(maxLines) else { return base }
+        let needed = usable / (count / CGFloat(maxLines))
+        return max(base * 0.52, min(base, needed))
+    }
+
+    private func lineCount(_ text: String, base: CGFloat) -> Int {
+        let usable = max(120, size.width - horizontalMargin * 2)
+        let perLine = usable / base
+        return text.count > Int(perLine) ? 2 : 1
     }
 
     // MARK: - 顶部状态
@@ -214,14 +232,17 @@ struct GiantSubtitleView: View {
     // MARK: - 主字幕
 
     private var mainLine: some View {
-        Text(mainText)
-            .font(.system(size: mainSize, weight: .bold))
+        let text = mainText
+        let fitted = fitSize(text, base: mainSize, maxLines: 2)
+        let lines = fitSize(text, base: mainSize, maxLines: 2) < mainSize ? 2 : lineCount(text, base: mainSize)
+        return Text(text)
+            .font(.system(size: fitted, weight: .bold))
             .foregroundStyle(model.displayCue == nil ? .white.opacity(0.42) : .white)
             .multilineTextAlignment(.center)
-            .lineLimit(1)
-            .minimumScaleFactor(0.40)
+            .lineLimit(lines)
+            .minimumScaleFactor(0.5)
             .shadow(color: .black.opacity(0.85), radius: 10, x: 0, y: 4)
-            .frame(maxWidth: .infinity, minHeight: mainSize * 1.1)
+            .frame(maxWidth: .infinity, minHeight: fitted * 1.1)
             .padding(.top, 8)
     }
 
@@ -255,10 +276,10 @@ struct GiantSubtitleView: View {
                     }
 
                     Text(line.zh.isEmpty ? line.src : line.zh)
-                        .font(.system(size: policeSize, weight: .regular))
+                        .font(.system(size: fitSize(line.zh.isEmpty ? line.src : line.zh, base: policeSize, maxLines: 2), weight: .regular))
                         .foregroundStyle(.white.opacity(0.92))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.65)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.7)
 
                     Spacer(minLength: 0)
                 }
