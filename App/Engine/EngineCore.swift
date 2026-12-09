@@ -243,6 +243,8 @@ final class EngineCore {
         }
 
         guard !built.isEmpty else {
+            // 回退时必须把档位也切回单会话，否则 AppModel 仍按四会话取字幕（会丢本地人/警用）
+            mode = .single
             NSLog("[gs] quad mode produced no session, falling back to single")
             var all: [(OpaquePointer, Int32)] = []
             for (i, idx) in indices.enumerated() { all.append((idx, roles[i])) }
