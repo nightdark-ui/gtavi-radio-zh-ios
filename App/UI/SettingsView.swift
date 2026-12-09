@@ -374,9 +374,6 @@ struct SettingsView: View {
                         .foregroundStyle(model.streamingActive ? .green : .secondary)
                 }
                 HStack {
-                    Button(model.discovering ? "扫描中…" : "扫描主机") { model.scanHosts() }
-                        .buttonStyle(.bordered)
-                        .disabled(model.discovering)
                     Button("注册") {
                         let host = model.savedHostAddress.isEmpty
                             ? (model.discoveredHosts.first?.address ?? "")
@@ -424,7 +421,6 @@ struct SettingsView: View {
                     .textFieldStyle(.roundedBorder)
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
-                TextField("regist_key（十六进制）", text: Binding(
                     get: { model.savedRegistKey },
                     set: { model.savedRegistKey = $0; UserDefaults.standard.set($0, forKey: "gs.registKey") }))
                     .textFieldStyle(.roundedBorder)
