@@ -423,67 +423,6 @@ int gs_chiaki_connect(const char *host, const char *regist_key_hex,
     return -5;
 }
 
-/* ---------------- 本地注册（不需要 PSN token） ---------------- */
-
-static gs_regist_cb gs_reg_cb = NULL;
-static void *gs_reg_user = NULL;
-static ChiakiRegist gs_regist;
-static int gs_regist_live = 0;
-
-static void gs_regist_event_cb(ChiakiRegistEvent *event, void *user)
-{
-    (void)user;
-    if (!event || !gs_reg_cb) {
-        return;
-    }
-    if (event->type != CHIAKI_REGIST_EVENT_TYPE_FINISHED_SUCCESS || !event->registered_host) {
-        int failed = event->type == CHIAKI_REGIST_EVENT_TYPE_FINISHED_FAILED;
-        gs_reg_cb(failed ? 0 : -1, "", "", gs_reg_user);
-        return;
-    }
-    ChiakiRegisteredHost *host = event->registered_host;
-    char key_hex[CHIAKI_SESSION_AUTH_SIZE * 2 + 1];
-    key_hex[0] = '\0';
-    for (int i = 0; i < CHIAKI_SESSION_AUTH_SIZE; i++) {
-        snprintf(key_hex + i * 2, 3, "%02x", (unsigned char)host->rp_regist_key[i]);
-    }
-    gs_reg_cb(1, key_hex, host->server_nickname, gs_reg_user);
-}
-
-int gs_chiaki_register(const char *psn_online_id, const char *pin, int ps5,
-                       gs_regist_cb cb, void *user)
-{
-    if (gs_regist_live) {
-        chiaki_regist_stop(&gs_regist);
-        chiaki_regist_fini(&gs_regist);
-        gs_regist_live = 0;
-    }
-    if (!psn_online_id || !*psn_online_id || !pin || !*pin) {
-        return -1;
-    }
-
-    chiaki_log_init(&gs_log, CHIAKI_LOG_ERROR, NULL, NULL);
-    gs_reg_cb = cb;
-    gs_reg_user = user;
-
-    ChiakiRegistInfo info;
-    memset(&info, 0, sizeof(info));
-    info.target = ps5 ? CHIAKI_TARGET_PS5_1 : CHIAKI_TARGET_PS4_10;
-    info.host = NULL;          // 广播搜索
-    info.broadcast = true;
-    info.psn_online_id = psn_online_id;
-    info.pin = 0;              // 由 chiaki 生成
-    info.console_pin = (uint32_t)strtoul(pin, NULL, 10);
-
-    ChiakiErrorCode err = chiaki_regist_start(&gs_regist, &gs_log, &info, gs_regist_event_cb, NULL);
-    if (err != CHIAKI_ERR_SUCCESS) {
-        return -2;
-    }
-    gs_regist_live = 1;
-    return 0;
-}
-
-int gs_chiaki_set_pin(const char *pin) { (void)pin; return -1; }
 int gs_chiaki_register(const char *psn_online_id, const char *pin, int ps5,
                        gs_regist_cb cb, void *user)
 {
