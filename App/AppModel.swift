@@ -100,13 +100,16 @@ final class AppModel: ObservableObject {
     @Published var discovering = false
     @Published var streamingActive = false
     @Published var savedRegistKey = UserDefaults.standard.string(forKey: "gs.registKey") ?? ""
+    @Published var savedMorning = UserDefaults.standard.string(forKey: "gs.morning") ?? ""
     @Published var savedPsnId = UserDefaults.standard.string(forKey: "gs.psnId") ?? ""
     @Published var streamingLog = ""
 
-    func rememberRegistKey(_ key: String, psnId: String) {
+    func rememberRegistKey(_ key: String, morning: String, psnId: String) {
         savedRegistKey = key
+        savedMorning = morning
         savedPsnId = psnId
         UserDefaults.standard.set(key, forKey: "gs.registKey")
+        UserDefaults.standard.set(morning, forKey: "gs.morning")
         UserDefaults.standard.set(psnId, forKey: "gs.psnId")
     }
 
@@ -136,6 +139,7 @@ final class AppModel: ObservableObject {
     private func reconnectStreaming(host: DiscoveredHost) {
         _ = ChiakiStreamingClient.connect(host: host.address,
                                           registKey: savedRegistKey,
+                                          morning: savedMorning,
                                           psnAccountId: "",
                                           ps5: host.isPS5,
                                           engine: core.sessionHandle,
@@ -795,6 +799,7 @@ final class AppModel: ObservableObject {
         streamingLog = "连接 \(host.address)…"
         _ = ChiakiStreamingClient.connect(host: host.address,
                                           registKey: registKey,
+                                          morning: savedMorning,
                                           psnAccountId: "",
                                           ps5: host.isPS5,
                                           engine: core.sessionHandle,

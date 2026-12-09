@@ -349,8 +349,8 @@ struct SettingsView: View {
                         guard let host = model.discoveredHosts.first else { return }
                         _ = ChiakiStreamingClient.register(psnOnlineId: model.savedPsnId,
                                                            pin: pinText,
-                                                           ps5: host.isPS5) { ok, key, nick in
-                            if ok { model.rememberRegistKey(key, psnId: model.savedPsnId) }
+                                                           ps5: host.isPS5) { ok, key, morning, nick in
+                            if ok { model.rememberRegistKey(key, morning: morning, psnId: model.savedPsnId) }
                             model.streamingLog = ok ? "注册成功：\(nick)" : "注册失败"
                         }
                     }

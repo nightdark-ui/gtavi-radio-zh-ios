@@ -99,9 +99,10 @@ struct DebugView: View {
                     Button("注册主机") {
                         guard let host = model.discoveredHosts.first else { return }
                         sessionLog = "注册中…（看主机屏幕上的配对码，填到上面）"
-                        let rc = ChiakiStreamingClient.register(psnOnlineId: psnOnlineId, pin: pin, ps5: host.isPS5) { ok, key, nick in
+                        let rc = ChiakiStreamingClient.register(psnOnlineId: psnOnlineId, pin: pin, ps5: host.isPS5) { ok, key, morning, nick in
                             if ok {
                                 registKey = key
+                                model.savedMorning = morning
                                 sessionLog = "注册成功：\(nick) · key \(key.prefix(8))…"
                             } else {
                                 sessionLog = "注册失败（检查 PSN ID / PIN / 是否同一局域网）"

@@ -257,7 +257,7 @@ int gs_chiaki_discover(int timeout_ms, gs_host_cb cb, void *user)
 }
 
 int gs_chiaki_connect(const char *host, const char *regist_key_hex,
-                      const char *psn_account_id_b64, int ps5,
+                      const char *morning_hex, const char *psn_account_id_b64, int ps5,
                       gs_event_cb cb, void *user)
 {
     (void)psn_account_id_b64; // PSN 远程串流才需要，局域网可留空
@@ -283,6 +283,11 @@ int gs_chiaki_connect(const char *host, const char *regist_key_hex,
     if (regist_key_hex && *regist_key_hex) {
         if (hex_to_bytes(regist_key_hex, (uint8_t *)info.regist_key, sizeof(info.regist_key)) < 0) {
             return -2;
+        }
+    }
+    if (morning_hex && *morning_hex) {
+        if (hex_to_bytes(morning_hex, (uint8_t *)info.morning, sizeof(info.morning)) < 0) {
+            return -6;
         }
     }
 
@@ -333,16 +338,22 @@ static void gs_regist_event_cb(ChiakiRegistEvent *event, void *user)
     }
     if (event->type != CHIAKI_REGIST_EVENT_TYPE_FINISHED_SUCCESS || !event->registered_host) {
         int failed = event->type == CHIAKI_REGIST_EVENT_TYPE_FINISHED_FAILED;
-        gs_reg_cb(failed ? 0 : -1, "", "", gs_reg_user);
+        gs_reg_cb(failed ? 0 : -1, "", "", "", gs_reg_user);
         return;
     }
     ChiakiRegisteredHost *host = event->registered_host;
     char key_hex[CHIAKI_SESSION_AUTH_SIZE * 2 + 1];
+    char morning_hex[0x10 * 2 + 1];
     key_hex[0] = '\0';
+    morning_hex[0] = '\0';
     for (int i = 0; i < CHIAKI_SESSION_AUTH_SIZE; i++) {
         snprintf(key_hex + i * 2, 3, "%02x", (unsigned char)host->rp_regist_key[i]);
     }
-    gs_reg_cb(1, key_hex, host->server_nickname, gs_reg_user);
+    /* rp_key 就是会话加密用的 morning（见 session.c:1119） */
+    for (int i = 0; i < 0x10; i++) {
+        snprintf(morning_hex + i * 2, 3, "%02x", (unsigned char)host->rp_key[i]);
+    }
+    gs_reg_cb(1, key_hex, morning_hex, host->server_nickname, gs_reg_user);
 }
 
 int gs_chiaki_register(const char *psn_online_id, const char *pin, int ps5,
@@ -438,7 +449,7 @@ int gs_chiaki_discover(int timeout_ms, gs_host_cb cb, void *user)
     return -3;
 }
 int gs_chiaki_connect(const char *host, const char *regist_key_hex,
-                      const char *psn_account_id_b64, int ps5,
+                      const char *morning_hex, const char *psn_account_id_b64, int ps5,
                       gs_event_cb cb, void *user)
 {
     (void)host; (void)regist_key_hex; (void)psn_account_id_b64; (void)ps5; (void)cb; (void)user;

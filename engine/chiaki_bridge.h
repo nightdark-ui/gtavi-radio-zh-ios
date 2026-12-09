@@ -35,12 +35,12 @@ typedef void (*gs_event_cb)(int type, const char *text, void *user);
 /// psn_account_id_b64: PSN 账号 ID（Base64）；ps5: 0/1
 /// 返回 0 成功，<0 失败
 int gs_chiaki_connect(const char *host, const char *regist_key_hex,
-                      const char *psn_account_id_b64, int ps5,
+                      const char *morning_hex, const char *psn_account_id_b64, int ps5,
                       gs_event_cb cb, void *user);
 
 /// 本地注册主机（不需要 PSN token）：psn_online_id 为你的 PSN 在线 ID，
 /// pin 为主机屏幕上显示的配对码。成功后回调 registered key（十六进制）。
-typedef void (*gs_regist_cb)(int ok, const char *regist_key_hex, const char *nickname, void *user);
+typedef void (*gs_regist_cb)(int ok, const char *regist_key_hex, const char *morning_hex, const char *nickname, void *user);
 int gs_chiaki_register(const char *psn_online_id, const char *pin, int ps5,
                        gs_regist_cb cb, void *user);
 

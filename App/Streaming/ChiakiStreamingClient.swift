@@ -43,13 +43,14 @@ protocol StreamingAudioSource: AnyObject {
 // MARK: - 主机发现
 
 private var gsEventSink: ((String) -> Void)?
-private var gsRegSink: ((Bool, String, String) -> Void)?
+private var gsRegSink: ((Bool, String, String, String) -> Void)?
 
-private func gsRegistTrampoline(_ ok: Int32, _ key: UnsafePointer<CChar>?, _ nick: UnsafePointer<CChar>?, _ user: UnsafeMutableRawPointer?) {
+private func gsRegistTrampoline(_ ok: Int32, _ key: UnsafePointer<CChar>?, _ morning: UnsafePointer<CChar>?, _ nick: UnsafePointer<CChar>?, _ user: UnsafeMutableRawPointer?) {
     let k = key.map { String(cString: $0) } ?? ""
+    let m = morning.map { String(cString: $0) } ?? ""
     let n = nick.map { String(cString: $0) } ?? ""
     let sink = gsRegSink
-    DispatchQueue.main.async { sink?(ok == 1, k, n) }
+    DispatchQueue.main.async { sink?(ok == 1, k, m, n) }
 }
 
 private func gsEventTrampoline(_ type: Int32, _ text: UnsafePointer<CChar>?, _ user: UnsafeMutableRawPointer?) {
@@ -106,7 +107,7 @@ final class ChiakiStreamingClient: StreamingAudioSource {
 
     /// 建立会话（registKey 为十六进制字符串，可从 PC 版 chiaki 配置读取）
     @discardableResult
-    static func connect(host: String, registKey: String, psnAccountId: String, ps5: Bool,
+    static func connect(host: String, registKey: String, morning: String, psnAccountId: String, ps5: Bool,
                         engine: OpaquePointer?,
                         onEvent: @escaping (String) -> Void) -> Int32 {
         guard isLinked else { return -1 }
@@ -114,8 +115,10 @@ final class ChiakiStreamingClient: StreamingAudioSource {
         gsEventSink = onEvent
         return host.withCString { h in
             registKey.withCString { k in
-                psnAccountId.withCString { a in
-                    gs_chiaki_connect(h, k, a, ps5 ? 1 : 0, gsEventTrampoline, nil)
+                morning.withCString { m in
+                    psnAccountId.withCString { a in
+                        gs_chiaki_connect(h, k, m, a, ps5 ? 1 : 0, gsEventTrampoline, nil)
+                    }
                 }
             }
         }
@@ -123,7 +126,7 @@ final class ChiakiStreamingClient: StreamingAudioSource {
 
     /// 本地注册主机：PSN 在线 ID + 主机屏幕 PIN → 返回 regist_key
     static func register(psnOnlineId: String, pin: String, ps5: Bool,
-                         completion: @escaping (Bool, String, String) -> Void) -> Int32 {
+                         completion: @escaping (Bool, String, String, String) -> Void) -> Int32 {
         guard isLinked else { return -1 }
         gsRegSink = completion
         return psnOnlineId.withCString { id in
