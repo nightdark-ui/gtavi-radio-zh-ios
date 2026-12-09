@@ -497,6 +497,10 @@ final class AppModel: ObservableObject {
             ensureNPCTrack(lib: npc.libIndex, track: npc.trackN, pos: npc.pos)
             npcPos = npc.pos
             npcStamp = ProcessInfo.processInfo.systemUptime
+            // 四引擎模式下直接用引擎位置，不做墙钟插值（避免位置被"钉住"）
+            if npc.libIndex == npcLib, npc.trackN == npcTrackN, !npcCues.isEmpty {
+                npcCue = Self.cueAt(npcCues, pos: npc.pos)
+            }
         } else {
             npcCue = nil
             npcLib = -1
@@ -667,7 +671,7 @@ final class AppModel: ObservableObject {
         } else {
             npcVisibleSince = 0
         }
-        if npcTrackN > 0, !npcCues.isEmpty {
+        if core.mode != .quad, npcTrackN > 0, !npcCues.isEmpty {
             let pos = npcPos + (now - npcStamp)
             let cue = Self.cueAt(npcCues, pos: pos)
             if cue != npcCue { npcCue = cue }
