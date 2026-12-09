@@ -44,6 +44,7 @@ struct GiantSubtitleView: View {
     private var cardVisible: Bool { !model.hudRows.isEmpty && size.width >= 600 }
     private let npcPink = Color(red: 1.0, green: 0.72, blue: 0.84)
     private let radioYellow = Color(red: 1.0, green: 0.91, blue: 0.60)
+    private let radioBlue = Color(red: 0.62, green: 0.84, blue: 1.0)
 
     var body: some View {
         VStack(spacing: 0) {
@@ -117,18 +118,11 @@ struct GiantSubtitleView: View {
     private var subtitleBlock: some View {
         VStack(spacing: 0) {
             if let radio = secondaryRadioText {
-                VStack(spacing: 2) {
-                    Text("电台")
-                        .font(.system(size: subSize * 0.62, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.35))
-                    Text(radio)
-                        .font(.system(size: subSize, weight: .regular))
-                        .foregroundStyle(.white.opacity(0.72))
-                        .multilineTextAlignment(.center)
-                        .lineLimit(2)
-                        .minimumScaleFactor(0.6)
-                        .frame(maxWidth: .infinity)
-                }
+                Text(radioAttributed(radio, size: subSize))
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.6)
+                    .frame(maxWidth: .infinity)
             }
 
             if !primaryIsNpc, model.settings.layout.usesPrevNext, let prev = model.prevCue, !prev.zh.isEmpty {
@@ -293,9 +287,27 @@ struct GiantSubtitleView: View {
             body.foregroundColor = .white
             return pre + body
         }
+        // 电台为主字幕时也带前缀
+        if let radio = radioText {
+            var pre = AttributedString("电台：")
+            pre.foregroundColor = radioBlue
+            var body = AttributedString(radio)
+            body.foregroundColor = .white
+            return pre + body
+        }
         var body = AttributedString(mainText)
         body.foregroundColor = .white
         return body
+    }
+
+    private func radioAttributed(_ text: String, size: CGFloat) -> AttributedString {
+        var pre = AttributedString("电台：")
+        pre.foregroundColor = radioBlue
+        pre.font = .system(size: size * 0.8, weight: .semibold)
+        var body = AttributedString(text)
+        body.foregroundColor = .white.opacity(0.72)
+        body.font = .system(size: size, weight: .regular)
+        return pre + body
     }
 
     private var mainLine: some View {
