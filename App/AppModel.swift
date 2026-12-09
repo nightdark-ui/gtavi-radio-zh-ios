@@ -165,6 +165,8 @@ final class AppModel: ObservableObject {
 
     // 警用缓冲
     private var policeCueCache: [Int: Cue] = [:]
+    private var streamWatchdog: Timer?
+    private var lastStreamFrames: Int32 = 0
     private var policeLoading: Set<Int> = []
 
     // 警情 HUD
@@ -777,13 +779,32 @@ final class AppModel: ObservableObject {
         resumeCaptureAfterStreaming()
     }
 
+    /// 串流看门狗：5 秒收不到音频帧就断开并恢复麦克风
+    private func startStreamWatchdog() {
+        streamWatchdog?.cancel()
+        streamWatchdog = Timer.scheduledTimer(withTimeInterval: 5.0, repeats: true) { [weak self] _ in
+            guard let self, self.streamingActive else { return }
+            let stats = ChiakiStreamingClient.audioStats()
+            if stats.frames == 0 || stats.frames == self.lastStreamFrames {
+                self.streamingLog = "串流无音频，已回退麦克风"
+                self.stopStreaming()
+            } else {
+                self.lastStreamFrames = stats.frames
+            }
+        }
+    }
+
     private func stopCaptureForStreaming() {
         capture.onFrames = nil
         capture.stop()
         streamingActive = true
+        lastStreamFrames = 0
+        startStreamWatchdog()
     }
 
     private func resumeCaptureAfterStreaming() {
+        streamWatchdog?.invalidate()
+        streamWatchdog = nil
         streamingActive = false
         guard started else { return }
         bootstrap()

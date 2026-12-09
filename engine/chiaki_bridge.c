@@ -108,6 +108,23 @@ static void gs_audio_frame_cb(uint8_t *buf, size_t buf_size, void *user)
     gs_session_push_interleaved_float(gs_engine, gs_mono, (size_t)n);
 }
 
+static const char *gs_quit_hint(ChiakiQuitReason reason)
+{
+    switch (reason) {
+    case CHIAKI_QUIT_REASON_SESSION_REQUEST_UNKNOWN: return "主机没响应会话请求";
+    case CHIAKI_QUIT_REASON_SESSION_REQUEST_CONNECTION_REFUSED: return "主机拒绝连接（可能已有人在串流）";
+    case CHIAKI_QUIT_REASON_SESSION_REQUEST_RP_IN_USE: return "主机正被其他设备占用";
+    case CHIAKI_QUIT_REASON_SESSION_REQUEST_RP_CRASH: return "主机远程游玩进程崩溃";
+    case CHIAKI_QUIT_REASON_SESSION_REQUEST_RP_VERSION_MISMATCH: return "远程游玩协议版本不匹配";
+    case CHIAKI_QUIT_REASON_CTRL_CONNECT_FAILED: return "控制通道连接失败（regist_key 可能不正确）";
+    case CHIAKI_QUIT_REASON_CTRL_CONNECTION_REFUSED: return "控制通道被拒绝";
+    case CHIAKI_QUIT_REASON_STREAM_CONNECTION_REMOTE_DISCONNECTED: return "主机断开了串流";
+    case CHIAKI_QUIT_REASON_STREAM_CONNECTION_REMOTE_SHUTDOWN: return "主机关机了";
+    case CHIAKI_QUIT_REASON_PSN_REGIST_FAILED: return "PSN 注册失败";
+    default: return "";
+    }
+}
+
 static void gs_session_event_cb(ChiakiEvent *event, void *user)
 {
     (void)user;
@@ -129,11 +146,14 @@ static void gs_session_event_cb(ChiakiEvent *event, void *user)
     case CHIAKI_EVENT_LOGIN_PIN_REQUEST:
         snprintf(text, sizeof(text), "主机请求配对码（PIN）");
         break;
-    case CHIAKI_EVENT_QUIT:
-        snprintf(text, sizeof(text), "会话结束：%s",
+    case CHIAKI_EVENT_QUIT: {
+        const char *hint = gs_quit_hint(event->quit.reason);
+        snprintf(text, sizeof(text), "会话结束：%s%s%s",
                  event->quit.reason_str ? event->quit.reason_str
-                                        : chiaki_quit_reason_string(event->quit.reason));
+                                        : chiaki_quit_reason_string(event->quit.reason),
+                 hint[0] ? " · " : "", hint);
         break;
+    }
     default:
         snprintf(text, sizeof(text), "事件 %d", (int)event->type);
         break;
@@ -255,6 +275,8 @@ int gs_chiaki_connect(const char *host, const char *regist_key_hex,
     info.ps5 = ps5 != 0;
     info.host = host;
     info.video_profile_auto_downgrade = true;
+    /* 音频-only：告诉主机不要发视频流，省带宽、降 CPU、音频更稳 */
+    info.audio_video_disabled = CHIAKI_VIDEO_DISABLED;
     info.enable_dualsense = false;
     info.auto_regist = false;
 
