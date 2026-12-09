@@ -29,7 +29,18 @@ struct GiantSubtitleView: View {
     private var cardWidth: CGFloat { isPhoneIdiom ? 168 : 232 }
     private var cardKeySize: CGFloat { isPhoneIdiom ? 10 : 11 }
     private var cardValueSize: CGFloat { isPhoneIdiom ? 13 : 15 }
-    private var cardMaxRows: Int { isPhoneIdiom ? 4 : 6 }
+    private var cardMaxRows: Int { isPhoneIdiom ? 5 : 6 }
+    /// 手机屏幕小，按重要性重排，避免把"位置/载具/支援"挤掉
+    private var cardRowsSorted: [HUDRow] {
+        guard isPhoneIdiom else { return model.hudRows }
+        let priority = ["嫌疑人", "位置", "载具", "支援", "事件", "衣物", "状态", "外貌", "部署点", "搜索", "人数"]
+        return model.hudRows.sorted { a, b in
+            let ia = priority.firstIndex(of: a.key) ?? 99
+            let ib = priority.firstIndex(of: b.key) ?? 99
+            return ia < ib
+        }
+    }
+
     private var cardVisible: Bool { !model.hudRows.isEmpty && size.width >= 600 }
     private let npcPink = Color(red: 1.0, green: 0.72, blue: 0.84)
     private let radioYellow = Color(red: 1.0, green: 0.91, blue: 0.60)
@@ -70,7 +81,7 @@ struct GiantSubtitleView: View {
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(amber)
             }
-            ForEach(model.hudRows.prefix(cardMaxRows)) { row in
+            ForEach(cardRowsSorted.prefix(cardMaxRows)) { row in
                 VStack(alignment: .leading, spacing: 1) {
                     Text(row.key)
                         .font(.system(size: cardKeySize))
@@ -85,6 +96,16 @@ struct GiantSubtitleView: View {
         }
         .padding(13)
         .frame(width: cardWidth, alignment: .leading)
+        .overlay(alignment: .bottomTrailing) {
+            let hidden = model.hudRows.count - cardMaxRows
+            if hidden > 0 {
+                Text("+\(hidden)")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.45))
+                    .padding(.trailing, 8)
+                    .padding(.bottom, 6)
+            }
+        }
         .background(
             RoundedRectangle(cornerRadius: 14)
                 .fill(Color.black.opacity(0.55))
