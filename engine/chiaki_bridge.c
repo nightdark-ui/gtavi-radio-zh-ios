@@ -423,6 +423,8 @@ int gs_chiaki_connect(const char *host, const char *regist_key_hex,
     return -5;
 }
 
+int gs_chiaki_set_pin(const char *pin) { (void)pin; return -1; }
+
 int gs_chiaki_register(const char *psn_online_id, const char *pin, int ps5,
                        gs_regist_cb cb, void *user)
 {
