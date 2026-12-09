@@ -421,11 +421,6 @@ struct SettingsView: View {
                     .textFieldStyle(.roundedBorder)
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
-                    get: { model.savedRegistKey },
-                    set: { model.savedRegistKey = $0; UserDefaults.standard.set($0, forKey: "gs.registKey") }))
-                    .textFieldStyle(.roundedBorder)
-                    .autocorrectionDisabled()
-                    .textInputAutocapitalization(.never)
                 if !model.streamingLog.isEmpty {
                     Text(model.streamingLog).font(.caption).foregroundStyle(.secondary)
                 }
