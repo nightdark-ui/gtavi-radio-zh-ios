@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// E1「巨幕」布局：平板独立看字幕，主字幕铺满、其余信息贴边
 ///   顶部：电台 / 状态条
@@ -22,6 +23,14 @@ struct GiantSubtitleView: View {
     private var barSize: CGFloat { min(max(width * 0.016, 13), 20) * scale }
     private var horizontalMargin: CGFloat { max(18, size.width * 0.023) }
     private let amber = Color(red: 0.886, green: 0.612, blue: 0.157)
+
+    /// 手机与平板分开排版：手机上警情卡放下方右侧、更小
+    private var isPhoneIdiom: Bool { UIDevice.current.userInterfaceIdiom == .phone }
+    private var cardWidth: CGFloat { isPhoneIdiom ? 168 : 232 }
+    private var cardKeySize: CGFloat { isPhoneIdiom ? 10 : 11 }
+    private var cardValueSize: CGFloat { isPhoneIdiom ? 13 : 15 }
+    private var cardMaxRows: Int { isPhoneIdiom ? 4 : 6 }
+    private var cardVisible: Bool { !model.hudRows.isEmpty && size.width >= 600 }
     private let npcPink = Color(red: 1.0, green: 0.72, blue: 0.84)
     private let radioYellow = Color(red: 1.0, green: 0.91, blue: 0.60)
 
@@ -36,13 +45,15 @@ struct GiantSubtitleView: View {
 
             Spacer(minLength: 14)
             policeList
+                .padding(.trailing, cardVisible ? cardWidth + 10 : 0)
         }
         .padding(.horizontal, horizontalMargin)
         .padding(.bottom, 14)
-        .overlay(alignment: .topTrailing) {
-            if !model.hudRows.isEmpty, size.width >= 700 {
+        .overlay(alignment: isPhoneIdiom ? .bottomTrailing : .topTrailing) {
+            if cardVisible {
                 hudCard
-                    .padding(.top, barSize * 4.4)
+                    .padding(.top, isPhoneIdiom ? 0 : barSize * 4.4)
+                    .padding(.bottom, isPhoneIdiom ? 14 : 0)
                     .padding(.trailing, 4)
                     .transition(.opacity)
             }
@@ -59,13 +70,13 @@ struct GiantSubtitleView: View {
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(amber)
             }
-            ForEach(model.hudRows.prefix(6)) { row in
+            ForEach(model.hudRows.prefix(cardMaxRows)) { row in
                 VStack(alignment: .leading, spacing: 1) {
                     Text(row.key)
-                        .font(.system(size: 11))
+                        .font(.system(size: cardKeySize))
                         .foregroundStyle(.white.opacity(0.35))
                     Text(row.value)
-                        .font(.system(size: 15))
+                        .font(.system(size: cardValueSize))
                         .foregroundStyle(.white.opacity(0.92))
                         .lineLimit(2)
                         .fixedSize(horizontal: false, vertical: true)
@@ -73,7 +84,7 @@ struct GiantSubtitleView: View {
             }
         }
         .padding(13)
-        .frame(width: 232, alignment: .leading)
+        .frame(width: cardWidth, alignment: .leading)
         .background(
             RoundedRectangle(cornerRadius: 14)
                 .fill(Color.black.opacity(0.55))
