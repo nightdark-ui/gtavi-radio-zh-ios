@@ -781,7 +781,7 @@ final class AppModel: ObservableObject {
 
     /// 串流看门狗：5 秒收不到音频帧就断开并恢复麦克风
     private func startStreamWatchdog() {
-        streamWatchdog?.cancel()
+        streamWatchdog?.invalidate()
         streamWatchdog = Timer.scheduledTimer(withTimeInterval: 5.0, repeats: true) { [weak self] _ in
             guard let self, self.streamingActive else { return }
             let stats = ChiakiStreamingClient.audioStats()
