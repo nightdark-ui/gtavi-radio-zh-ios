@@ -40,6 +40,12 @@ int gs_chiaki_connect(const char *host, const char *regist_key_hex,
 
 void gs_chiaki_disconnect(void);
 
+/// 把串流解码出的 PCM 直接推给识别引擎（传 GS_Session 指针，可为 NULL 关闭）
+void gs_chiaki_set_engine(void *engine_session);
+
+/// 解码统计：decoded=已解码帧数，samples=累计样点数
+void gs_chiaki_decoded_stats(int *decoded, int *samples);
+
 /// 音频接收统计（用于确认 Takion 音频通道是否打通）
 void gs_chiaki_audio_stats(int *frames, int *channels, int *rate, int *bits, int *last_bytes);
 

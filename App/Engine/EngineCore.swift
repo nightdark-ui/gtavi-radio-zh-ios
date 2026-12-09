@@ -71,6 +71,9 @@ struct EngineConfig {
 /// 与 Android 端 pack 列表顺序一致，字幕查询才能对上号。
 final class EngineCore {
     private var session: OpaquePointer?
+
+    /// 供串流音频直接推入（P4）
+    var sessionHandle: OpaquePointer? { session }
     private var indices: [OpaquePointer] = []
     private var stores: [SQLiteStore?] = []
     private var roles: [Int32] = []

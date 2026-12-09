@@ -99,8 +99,10 @@ final class ChiakiStreamingClient: StreamingAudioSource {
     /// 建立会话（registKey 为十六进制字符串，可从 PC 版 chiaki 配置读取）
     @discardableResult
     static func connect(host: String, registKey: String, psnAccountId: String, ps5: Bool,
+                        engine: OpaquePointer?,
                         onEvent: @escaping (String) -> Void) -> Int32 {
         guard isLinked else { return -1 }
+        gs_chiaki_set_engine(engine.map { UnsafeMutableRawPointer($0) })
         gsEventSink = onEvent
         return host.withCString { h in
             registKey.withCString { k in
@@ -118,6 +120,12 @@ final class ChiakiStreamingClient: StreamingAudioSource {
         var f: Int32 = 0, c: Int32 = 0, r: Int32 = 0, b: Int32 = 0, l: Int32 = 0
         gs_chiaki_audio_stats(&f, &c, &r, &b, &l)
         return (f, c, r, b, l)
+    }
+
+    static func decodedStats() -> (decoded: Int32, samples: Int32) {
+        var d: Int32 = 0, s: Int32 = 0
+        gs_chiaki_decoded_stats(&d, &s)
+        return (d, s)
     }
 
     func start() { phase = .unavailable }

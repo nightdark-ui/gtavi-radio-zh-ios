@@ -12,6 +12,8 @@
 #include <chiaki/discovery.h>
 #include <chiaki/audio.h>
 #include <chiaki/audioreceiver.h>
+#include <opus/opus.h>
+#include "gamesub_c_api.h"
 
 static ChiakiLog gs_log;
 static ChiakiSession gs_session;
@@ -26,23 +28,82 @@ static volatile int gs_audio_rate = 0;
 static volatile int gs_audio_bits = 0;
 static volatile int gs_audio_last = 0;
 
+/* Opus 解码 → 识别引擎 */
+static OpusDecoder *gs_opus = NULL;
+static int gs_opus_rate = 0;
+static int gs_opus_channels = 0;
+static volatile int gs_decoded_frames = 0;
+static volatile int gs_decoded_samples = 0;
+static GS_Session *gs_engine = NULL;
+static int16_t gs_pcm[8192];
+static float gs_mono[8192];
+
 static void gs_audio_header_cb(ChiakiAudioHeader *header, void *user)
 {
     (void)user;
-    if (header) {
-        gs_audio_channels = header->channels;
-        gs_audio_rate = (int)header->rate;
-        gs_audio_bits = header->bits;
+    if (!header) {
+        return;
+    }
+    gs_audio_channels = header->channels;
+    gs_audio_rate = (int)header->rate;
+    gs_audio_bits = header->bits;
+
+    if (gs_opus && gs_opus_rate == gs_audio_rate && gs_opus_channels == gs_audio_channels) {
+        return;
+    }
+    if (gs_opus) {
+        opus_decoder_destroy(gs_opus);
+        gs_opus = NULL;
+    }
+    int err = 0;
+    int ch = gs_audio_channels > 0 ? gs_audio_channels : 2;
+    int rate = gs_audio_rate > 0 ? gs_audio_rate : 48000;
+    gs_opus = opus_decoder_create(rate, ch, &err);
+    if (gs_opus && err == OPUS_OK) {
+        gs_opus_rate = rate;
+        gs_opus_channels = ch;
+    } else {
+        gs_opus = NULL;
     }
 }
 
 /* buf 里是 Opus 编码帧 */
 static void gs_audio_frame_cb(uint8_t *buf, size_t buf_size, void *user)
 {
-    (void)buf;
     (void)user;
     gs_audio_frames++;
     gs_audio_last = (int)buf_size;
+
+    if (!gs_opus || !buf || buf_size == 0) {
+        return;
+    }
+    int ch = gs_opus_channels;
+    int max_samples = (int)(sizeof(gs_pcm) / sizeof(gs_pcm[0])) / (ch > 0 ? ch : 1);
+    int samples = opus_decode(gs_opus, buf, (opus_int32)buf_size, gs_pcm, max_samples, 0);
+    if (samples <= 0) {
+        return;
+    }
+    gs_decoded_frames++;
+    gs_decoded_samples += samples;
+
+    if (!gs_engine) {
+        return;
+    }
+    /* 立体声下混为单声道，引擎按 1 声道准备 */
+    int n = samples;
+    if (n > (int)(sizeof(gs_mono) / sizeof(gs_mono[0]))) {
+        n = (int)(sizeof(gs_mono) / sizeof(gs_mono[0]));
+    }
+    if (ch == 2) {
+        for (int i = 0; i < n; i++) {
+            gs_mono[i] = (gs_pcm[i * 2] + gs_pcm[i * 2 + 1]) * (0.5f / 32768.0f);
+        }
+    } else {
+        for (int i = 0; i < n; i++) {
+            gs_mono[i] = gs_pcm[i] / 32768.0f;
+        }
+    }
+    gs_session_push_interleaved_float(gs_engine, gs_mono, (size_t)n);
 }
 
 static void gs_session_event_cb(ChiakiEvent *event, void *user)
@@ -240,6 +301,21 @@ void gs_chiaki_disconnect(void)
     chiaki_session_stop(&gs_session);
     chiaki_session_fini(&gs_session);
     gs_session_live = 0;
+    if (gs_opus) {
+        opus_decoder_destroy(gs_opus);
+        gs_opus = NULL;
+    }
+}
+
+void gs_chiaki_set_engine(void *engine_session)
+{
+    gs_engine = (GS_Session *)engine_session;
+}
+
+void gs_chiaki_decoded_stats(int *decoded, int *samples)
+{
+    if (decoded) *decoded = gs_decoded_frames;
+    if (samples) *samples = gs_decoded_samples;
 }
 
 void gs_chiaki_audio_stats(int *frames, int *channels, int *rate, int *bits, int *last_bytes)
@@ -267,6 +343,23 @@ int gs_chiaki_connect(const char *host, const char *regist_key_hex,
     return -5;
 }
 void gs_chiaki_disconnect(void) {}
+void gs_chiaki_set_engine(void *engine_session)
+{
+    gs_engine = (GS_Session *)engine_session;
+}
+
+void gs_chiaki_decoded_stats(int *decoded, int *samples)
+{
+    if (decoded) *decoded = gs_decoded_frames;
+    if (samples) *samples = gs_decoded_samples;
+}
+
+void gs_chiaki_set_engine(void *engine_session) { (void)engine_session; }
+void gs_chiaki_decoded_stats(int *decoded, int *samples)
+{
+    if (decoded) *decoded = 0;
+    if (samples) *samples = 0;
+}
 void gs_chiaki_audio_stats(int *frames, int *channels, int *rate, int *bits, int *last_bytes)
 {
     if (frames) *frames = 0;

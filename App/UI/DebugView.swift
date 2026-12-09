@@ -96,7 +96,8 @@ struct DebugView: View {
                         _ = ChiakiStreamingClient.connect(host: host.address,
                                                           registKey: registKey,
                                                           psnAccountId: "",
-                                                          ps5: host.isPS5) { message in
+                                                          ps5: host.isPS5,
+                                                          engine: model.core.sessionHandle) { message in
                             sessionLog = message
                         }
                     }
@@ -109,6 +110,10 @@ struct DebugView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 let stats = ChiakiStreamingClient.audioStats()
+                let dec = ChiakiStreamingClient.decodedStats()
+                Text("解码帧 \(dec.decoded) · 样点 \(dec.samples)")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
                 Text("音频帧 \(stats.frames) · \(stats.channels)ch/\(stats.rate)Hz/\(stats.bits)bit · 末帧 \(stats.lastBytes) B")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
