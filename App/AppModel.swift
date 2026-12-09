@@ -199,6 +199,7 @@ final class AppModel: ObservableObject {
     private var npcStamp: TimeInterval = 0
     private var npcVisibleSince: TimeInterval = 0
     private var npcGraceUntil: TimeInterval = 0
+    private var enginePosStamp: TimeInterval = 0
     private var npcToken = 0
 
     // 警用缓冲
@@ -463,6 +464,7 @@ final class AppModel: ObservableObject {
             let mainTrack = foreground ? r.bgTrackN : r.trackN
             let mainPos = foreground ? r.bgPos : r.pos
 
+            enginePosStamp = ProcessInfo.processInfo.systemUptime
             if mainTrack > 0 {
                 if mainLib != currentLib || mainTrack != currentTrack {
                     currentLib = mainLib
@@ -616,9 +618,30 @@ final class AppModel: ObservableObject {
     private func tick() {
         guard phase == .locked || phase == .switching else { return }
         let now = ProcessInfo.processInfo.systemUptime
+        if enginePosStamp == 0 { enginePosStamp = now }
+
+        // 引擎不再上报新位置（音频已结束/失锁）→ 冻结并清空，避免字幕继续往下走
+        let stalledFor = now - enginePosStamp
+        if stalledFor > 2.5, !cues.isEmpty {
+            cues = []
+            activeIndex = -1
+            prevCue = nil
+            nextCue = nil
+            station = ""
+            trackTitle = ""
+            currentLib = -1
+            currentTrack = -1
+            phase = .lost
+            statusText = ""
+            return
+        }
 
         if !cues.isEmpty {
             var pos = lastPos + (now - lastStamp) + settings.syncOffsetMs / 1000.0
+            if stalledFor > 1.2 {
+                // 1.2~2.5 秒之间不再推进，先把字幕钉住
+                pos = min(pos, lastPos + 0.15)
+            }
             if currentLib == monoLib && currentTrack == monoTrack {
                 if pos < monoPos && monoPos - pos < 1.5 {
                     pos = monoPos
