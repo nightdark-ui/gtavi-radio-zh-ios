@@ -265,15 +265,6 @@ struct GiantSubtitleView: View {
 
                 Spacer(minLength: 12)
 
-                if model.streamingActive {
-                    Text("串流")
-                        .font(.system(size: barSize * 0.66, weight: .semibold))
-                        .foregroundStyle(.black.opacity(0.75))
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 2)
-                        .background(Capsule().fill(radioYellow.opacity(0.92)))
-                }
-
                 if model.votes > 0 {
                     Text("\(model.votes) 票")
                         .font(.system(size: barSize * 0.72, design: .monospaced))

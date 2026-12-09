@@ -122,6 +122,8 @@ final class AppModel: ObservableObject {
         streamingLog = message
         if message.contains("已连接") {
             streamRetries = 0
+            streamConnected = true
+            streamStallChecks = 0
             return
         }
         guard message.contains("会话结束") || message.contains("失败") else { return }
@@ -204,6 +206,8 @@ final class AppModel: ObservableObject {
     private var lastStreamHost: DiscoveredHost?
     private var streamRetries = 0
     private var lastStreamFrames: Int32 = 0
+    private var streamConnected = false
+    private var streamStallChecks = 0
     private var policeLoading: Set<Int> = []
 
     // 警情 HUD
@@ -917,6 +921,8 @@ final class AppModel: ObservableObject {
     /// 停止串流：断开会话并恢复麦克风
     func stopStreaming() {
         streamRetries = 0
+        streamConnected = false
+        streamStallChecks = 0
         ChiakiStreamingClient.disconnect()
         resumeCaptureAfterStreaming()
     }
@@ -925,12 +931,17 @@ final class AppModel: ObservableObject {
     private func startStreamWatchdog() {
         streamWatchdog?.invalidate()
         streamWatchdog = Timer.scheduledTimer(withTimeInterval: 5.0, repeats: true) { [weak self] _ in
-            guard let self, self.streamingActive else { return }
+            guard let self, self.streamingActive, self.streamConnected else { return }
             let stats = ChiakiStreamingClient.audioStats()
-            if stats.frames == 0 || stats.frames == self.lastStreamFrames {
-                self.streamingLog = "串流无音频，已回退麦克风"
-                self.stopStreaming()
+            if stats.frames == self.lastStreamFrames {
+                // 静音时主机仍会持续发帧；连续两次（约 10 秒）完全没有新帧才判为卡死
+                self.streamStallChecks += 1
+                if self.streamStallChecks >= 2 {
+                    self.streamingLog = "串流 10 秒无音频帧，已回退麦克风"
+                    self.stopStreaming()
+                }
             } else {
+                self.streamStallChecks = 0
                 self.lastStreamFrames = stats.frames
             }
         }

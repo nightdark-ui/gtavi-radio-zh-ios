@@ -2,6 +2,7 @@ import SwiftUI
 
 struct SettingsView: View {
     @State private var pinText = ""
+    @State private var streamingExpanded = false
     @ObservedObject var model: AppModel
     var onOpenDebug: () -> Void
     @Environment(\.dismiss) private var dismiss
@@ -365,15 +366,8 @@ struct SettingsView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Text("PS5 串流")
-                    Spacer()
-                    Text(model.streamingActive ? "串流中" : (ChiakiStreamingClient.isLinked ? "可连接" : "未链接"))
-                        .font(.caption)
-                        .foregroundStyle(model.streamingActive ? .green : .secondary)
-                }
-                HStack {
+            DisclosureGroup(isExpanded: $streamingExpanded) {
+                VStack(alignment: .leading, spacing: 8) {
                     Button("注册") {
                         let host = model.savedHostAddress.isEmpty
                             ? (model.discoveredHosts.first?.address ?? "")
@@ -428,6 +422,14 @@ struct SettingsView: View {
                     Text(model.discoveredHosts.map { "\($0.name) · \($0.address)" }.joined(separator: "\n"))
                         .font(.caption2)
                         .foregroundStyle(.secondary)
+                }
+            } label: {
+                HStack {
+                    Text("PS5 串流")
+                    Spacer()
+                    Text(model.streamingActive ? "串流中" : (ChiakiStreamingClient.isLinked ? "可连接" : "未链接"))
+                        .font(.caption)
+                        .foregroundStyle(model.streamingActive ? .green : .secondary)
                 }
             }
             HStack {
