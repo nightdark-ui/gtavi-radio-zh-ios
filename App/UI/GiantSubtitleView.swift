@@ -78,8 +78,8 @@ struct GiantSubtitleView: View {
             Spacer(minLength: 14)
             if !policeMainMode {
                 policeList
+                    .padding(.trailing, cardVisible ? cardWidth + 10 : 0)
             }
-                .padding(.trailing, cardVisible ? cardWidth + 10 : 0)
         }
         .onChange(of: model.radioTrack) { _, _ in
             showRadioPrefix = true
