@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
+#include <pthread.h>
 #include <unistd.h>
 
 #if !TARGET_OS_SIMULATOR
@@ -19,6 +20,14 @@
 #include "gamesub_c_api.h"
 
 static ChiakiLog gs_log;
+static pthread_once_t gs_lib_init_once = PTHREAD_ONCE_INIT;
+static int gs_lib_init_rc = -1;
+
+static void gs_lib_init_once_fn(void)
+{
+    gs_lib_init_rc = (int)chiaki_lib_init();
+}
+
 static ChiakiSession gs_session;
 static int gs_session_live = 0;
 static gs_event_cb gs_ev = NULL;
@@ -230,6 +239,7 @@ static void gs_disc_cb(ChiakiDiscoveryHost *host, void *user)
 
 int gs_chiaki_discover(int timeout_ms, gs_host_cb cb, void *user)
 {
+    pthread_once(&gs_lib_init_once, gs_lib_init_once_fn);
     chiaki_log_init(&gs_log, CHIAKI_LOG_ERROR, NULL, NULL);
 
     ChiakiDiscovery discovery;
@@ -261,6 +271,7 @@ int gs_chiaki_connect(const char *host, const char *regist_key_hex,
                       const char *morning_hex, const char *psn_account_id_b64, int ps5,
                       gs_event_cb cb, void *user)
 {
+    pthread_once(&gs_lib_init_once, gs_lib_init_once_fn);
     (void)psn_account_id_b64; // PSN 远程串流才需要，局域网可留空
     if (gs_session_live) {
         gs_chiaki_disconnect();
@@ -369,6 +380,7 @@ int gs_chiaki_register(const char *psn_online_id, const char *pin, int ps5,
         return -1;
     }
 
+    pthread_once(&gs_lib_init_once, gs_lib_init_once_fn);
     chiaki_log_init(&gs_log, CHIAKI_LOG_ERROR, NULL, NULL);
     gs_reg_cb = cb;
     gs_reg_user = user;
