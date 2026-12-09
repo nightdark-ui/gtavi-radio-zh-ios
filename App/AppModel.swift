@@ -807,7 +807,16 @@ final class AppModel: ObservableObject {
         streamWatchdog = nil
         streamingActive = false
         guard started else { return }
-        bootstrap()
+        // 给系统一点时间释放串流占用的音频栈，再恢复麦克风
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
+            guard let self else { return }
+            self.bootstrap()
+            // 仍失败则再试一次（部分设备需要两次激活）
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
+                guard let self, self.phase == .error, self.statusText.contains("音频") else { return }
+                self.bootstrap()
+            }
+        }
     }
 
     /// 扫描局域网上的 PS5/PS4（P4 串流第一步）

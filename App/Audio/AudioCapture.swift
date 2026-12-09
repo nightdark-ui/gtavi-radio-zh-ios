@@ -52,16 +52,30 @@ final class AudioCapture {
     @discardableResult
     func activateSession() throws -> Double {
         let session = AVAudioSession.sharedInstance()
-        // .record + .measurement：iOS 认为这是测量用途，会关掉 AGC / 降噪 / 均衡，
-        // 尽量把原始波形交给指纹引擎（.default 模式会偷偷处理，导致指纹失真）
-        try session.setCategory(.record, mode: .measurement, options: [])
-        try? session.setPreferredSampleRate(48_000)
-        try? session.setPreferredIOBufferDuration(0.01)
-        try? session.setPreferredInputNumberOfChannels(1)
-        try session.setActive(true, options: [])
-        preferWiredInput()
-        refreshInputInfo()
-        return session.sampleRate > 0 ? session.sampleRate : 48_000
+        // 先彻底关掉旧会话，避免"刚停又启"被系统拒绝（OSStatus 561017449 一类）
+        try? session.setActive(false, options: [.notifyOthersOnDeactivation])
+        Thread.sleep(forTimeInterval: 0.12)
+
+        var lastError: Error = NSError(domain: "gs.audio", code: -1,
+                                       userInfo: [NSLocalizedDescriptionKey: "音频会话无法激活"])
+        // 优先 .measurement（不加料），失败再退回 .default
+        for mode in [AVAudioSession.Mode.measurement, .default] {
+            do {
+                try session.setCategory(.record, mode: mode, options: [])
+                try? session.setPreferredSampleRate(48_000)
+                try? session.setPreferredIOBufferDuration(0.01)
+                try? session.setPreferredInputNumberOfChannels(1)
+                try session.setActive(true, options: [])
+                preferWiredInput()
+                refreshInputInfo()
+                return session.sampleRate > 0 ? session.sampleRate : 48_000
+            } catch {
+                lastError = error
+                try? session.setActive(false, options: [.notifyOthersOnDeactivation])
+                Thread.sleep(forTimeInterval: 0.2)
+            }
+        }
+        throw lastError
     }
 
     func deactivateSession() {
