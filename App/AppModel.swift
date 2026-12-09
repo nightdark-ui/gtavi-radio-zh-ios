@@ -965,7 +965,21 @@ final class AppModel: ObservableObject {
         settings.engineMode = clamped
         SettingsStore.save(settings)
         guard started, !streamingActive else { return }
-        bootstrap()
+        rebuildEngine()
+    }
+
+    /// 安全重建：先停定时器，避免 step 与 destroy 并发
+    private func rebuildEngine() {
+        stopTimers()
+        capture.onFrames = nil
+        capture.stop()
+        core.reset()
+        core.closeAll()
+        effectiveMode = settings.engineMode
+        engineNote = ""
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+            self?.bootstrap()
+        }
     }
 
     private func stopCaptureForStreaming() {

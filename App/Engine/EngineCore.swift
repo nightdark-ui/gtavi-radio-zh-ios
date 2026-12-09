@@ -70,6 +70,7 @@ struct EngineConfig {
 /// lib_index 空间 = 常规库（radio/music/npc）顺序 + 末尾的 police，
 /// 与 Android 端 pack 列表顺序一致，字幕查询才能对上号。
 final class EngineCore {
+    private let engineLock = NSRecursiveLock()
     private var session: OpaquePointer?
     private var sessionB: OpaquePointer?
     /// 单库会话（4 会话模式）
@@ -203,6 +204,8 @@ final class EngineCore {
 
     @discardableResult
     func makeSession(rate: Double, channels: Int32) -> Bool {
+        engineLock.lock()
+        defer { engineLock.unlock() }
         destroySession()
         lastSessionNote = ""
         guard !indices.isEmpty else { return false }
@@ -326,8 +329,11 @@ final class EngineCore {
 
     func setPoliceEnabled(_ enabled: Bool) {
         policeEnabled = enabled
-        guard let s = session else { return }
-        gs_session_set_police_enabled(s, enabled ? 1 : 0)
+        engineLock.lock()
+        defer { engineLock.unlock() }
+        for s in ([session, sessionB].compactMap({ $0 }) + Array(perPack.values)) {
+            gs_session_set_police_enabled(s, enabled ? 1 : 0)
+        }
     }
 
     func configure(_ cfg: EngineConfig) {
@@ -351,6 +357,8 @@ final class EngineCore {
     }
 
     private func destroySession() {
+        engineLock.lock()
+        defer { engineLock.unlock() }
         if let s = session { gs_session_destroy(s) }
         if let b = sessionB { gs_session_destroy(b) }
         for (_, s) in perPack { gs_session_destroy(s) }
@@ -363,6 +371,8 @@ final class EngineCore {
 
     func push(_ pcm: UnsafePointer<Float>, frames: Int) {
         guard frames > 0 else { return }
+        engineLock.lock()
+        defer { engineLock.unlock() }
         if let s = session { gs_session_push_interleaved_float(s, pcm, frames) }
         if let b = sessionB { gs_session_push_interleaved_float(b, pcm, frames) }
         for (_, s) in perPack { gs_session_push_interleaved_float(s, pcm, frames) }
@@ -371,6 +381,8 @@ final class EngineCore {
     // MARK: - 工作线程
 
     func step() -> StepResult? {
+        engineLock.lock()
+        defer { engineLock.unlock() }
         guard let s = session else { return nil }
         var snap = GS_StepSnapshot()
         gs_session_step(s, ProcessInfo.processInfo.systemUptime, &snap)
@@ -393,6 +405,8 @@ final class EngineCore {
 
     /// 4 会话模式：分别步进电台/音乐、本地人、警用
     func stepQuad() -> (primary: StepResult?, npc: StepResult?, police: StepResult?) {
+        engineLock.lock()
+        defer { engineLock.unlock() }
         guard !perPack.isEmpty else { return (step(), nil, nil) }
         let radio = perPack["radio"].map { stepOne($0) }
         let music = perPack["music"].map { stepOne($0) }
