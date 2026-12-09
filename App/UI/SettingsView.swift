@@ -74,13 +74,13 @@ struct SettingsView: View {
                     get: { model.settings.engineMode },
                     set: { model.setEngineMode($0) }
                 )) {
-                    Text("省电（1 会话）").tag(1)
-                    Text("全开（4 会话）").tag(4)
+                    Text("稳定（1 会话）").tag(1)
+                    Text("实验（4 会话）").tag(4)
                 }
                 .pickerStyle(.segmented)
                 Text(model.settings.engineMode == 4
-                     ? "电台/音乐/本地人/警用各跑一个引擎，同时播报也能分开显示（更吃 CPU）"
-                     : "单会话装全部库，省电但同时播报只能显示一路")
+                     ? "实验特性：四路各自独立，但同时播报时更吃内存，部分设备可能崩溃"
+                     : "推荐：单会话装全部库，最稳定；同时播报时只能显示一路")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
                 if !model.engineNote.isEmpty {

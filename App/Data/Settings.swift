@@ -57,8 +57,8 @@ struct Settings: Codable, Equatable {
     var fontScale: Double = 1.0
     /// 警用播报保留秒数（最后一条过期后淡出）
     var policeRetentionSec: Double = 15
-    /// 引擎档位：1=单会话（省电），4=一库一会话（PC 同款）
-    var engineMode: Int = 4
+    /// 引擎档位：1=单会话（稳定），4=一库一会话（实验）
+    var engineMode: Int = 1
 
     var micGain: Double = 3.5
     var silenceDb: Double = -78
