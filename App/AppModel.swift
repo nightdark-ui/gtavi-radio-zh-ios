@@ -99,6 +99,26 @@ final class AppModel: ObservableObject {
     @Published var discoveredHosts: [DiscoveredHost] = []
     @Published var discovering = false
     @Published var streamingActive = false
+    @Published var savedRegistKey = UserDefaults.standard.string(forKey: "gs.registKey") ?? ""
+    @Published var savedPsnId = UserDefaults.standard.string(forKey: "gs.psnId") ?? ""
+    @Published var streamingLog = ""
+
+    func rememberRegistKey(_ key: String, psnId: String) {
+        savedRegistKey = key
+        savedPsnId = psnId
+        UserDefaults.standard.set(key, forKey: "gs.registKey")
+        UserDefaults.standard.set(psnId, forKey: "gs.psnId")
+    }
+
+    /// 串流断开时自动恢复麦克风
+    private func handleStreamingEvent(_ message: String) {
+        streamingLog = message
+        if message.contains("会话结束") || message.contains("失败") {
+            if streamingActive {
+                stopStreaming()
+            }
+        }
+    }
     @Published var appVersion: String = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "?"
     @Published var hudPackReady = false
     @Published var mainProgress: Double = 0
@@ -739,12 +759,16 @@ final class AppModel: ObservableObject {
     /// 开始串流：停麦克风，音频改由 PS5 串流提供
     func startStreaming(host: DiscoveredHost, registKey: String, onEvent: @escaping (String) -> Void) {
         stopCaptureForStreaming()
+        streamingLog = "连接 \(host.address)…"
         _ = ChiakiStreamingClient.connect(host: host.address,
                                           registKey: registKey,
                                           psnAccountId: "",
                                           ps5: host.isPS5,
                                           engine: core.sessionHandle,
-                                          onEvent: onEvent)
+                                          onEvent: { [weak self] message in
+                                              self?.handleStreamingEvent(message)
+                                              onEvent(message)
+                                          })
     }
 
     /// 停止串流：断开会话并恢复麦克风

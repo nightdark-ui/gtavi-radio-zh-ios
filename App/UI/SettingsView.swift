@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct SettingsView: View {
+    @State private var pinText = ""
     @ObservedObject var model: AppModel
     var onOpenDebug: () -> Void
     @Environment(\.dismiss) private var dismiss
@@ -326,11 +327,70 @@ struct SettingsView: View {
                 }
             }
             HStack {
-                Text("串流（P4）")
+                Text("串流（PS5）")
                 Spacer()
                 Text(ChiakiStreamingClient.isLinked ? "库已链接" : "未链接")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Text("PS5 串流")
+                    Spacer()
+                    Text(model.streamingActive ? "串流中" : (ChiakiStreamingClient.isLinked ? "可连接" : "未链接"))
+                        .font(.caption)
+                        .foregroundStyle(model.streamingActive ? .green : .secondary)
+                }
+                HStack {
+                    Button(model.discovering ? "扫描中…" : "扫描主机") { model.scanHosts() }
+                        .buttonStyle(.bordered)
+                        .disabled(model.discovering)
+                    Button("注册") {
+                        guard let host = model.discoveredHosts.first else { return }
+                        streamingPin = pinText
+                        _ = ChiakiStreamingClient.register(psnOnlineId: model.savedPsnId,
+                                                           pin: streamingPin,
+                                                           ps5: host.isPS5) { ok, key, nick in
+                            if ok { model.rememberRegistKey(key, psnId: model.savedPsnId) }
+                            model.streamingLog = ok ? "注册成功：\(nick)" : "注册失败"
+                        }
+                    }
+                    .buttonStyle(.bordered)
+                    .disabled(model.discoveredHosts.isEmpty)
+                    Button(model.streamingActive ? "断开" : "连接") {
+                        guard let host = model.discoveredHosts.first else { return }
+                        if model.streamingActive {
+                            model.stopStreaming()
+                        } else {
+                            model.startStreaming(host: host, registKey: model.savedRegistKey) { _ in }
+                        }
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(model.discoveredHosts.isEmpty && !model.streamingActive)
+                }
+                TextField("PSN 在线 ID", text: Binding(
+                    get: { model.savedPsnId },
+                    set: { model.savedPsnId = $0; UserDefaults.standard.set($0, forKey: "gs.psnId") }))
+                    .textFieldStyle(.roundedBorder)
+                    .autocorrectionDisabled()
+                    .textInputAutocapitalization(.never)
+                TextField("配对码 PIN（注册用）", text: $pinText)
+                    .textFieldStyle(.roundedBorder)
+                    .keyboardType(.numberPad)
+                TextField("regist_key（十六进制）", text: Binding(
+                    get: { model.savedRegistKey },
+                    set: { model.savedRegistKey = $0; UserDefaults.standard.set($0, forKey: "gs.registKey") }))
+                    .textFieldStyle(.roundedBorder)
+                    .autocorrectionDisabled()
+                    .textInputAutocapitalization(.never)
+                if !model.streamingLog.isEmpty {
+                    Text(model.streamingLog).font(.caption).foregroundStyle(.secondary)
+                }
+                if !model.discoveredHosts.isEmpty {
+                    Text(model.discoveredHosts.map { "\($0.name) · \($0.address)" }.joined(separator: "\n"))
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
             }
             HStack {
                 Text("版本")
