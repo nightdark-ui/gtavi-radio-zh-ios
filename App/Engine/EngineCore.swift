@@ -80,6 +80,8 @@ final class EngineCore {
         case quad = 4     // 一库一会话（PC 同款）
     }
     var mode: EngineMode = .quad
+    /// 最近一次会话构建的说明（回退/降级时给 UI 提示）
+    private(set) var lastSessionNote = ""
     var multiEngine: Bool { mode != .single }
 
     /// 供串流音频直接推入（P4）
@@ -201,6 +203,7 @@ final class EngineCore {
     @discardableResult
     func makeSession(rate: Double, channels: Int32) -> Bool {
         destroySession()
+        lastSessionNote = ""
         guard !indices.isEmpty else { return false }
 
         sampleRate = rate
@@ -226,6 +229,7 @@ final class EngineCore {
             guard let s = buildSession(indexes: [(idx, roles[i])], rate: rate, channels: channels,
                                        withNpc: isNpc, withPolice: isPolice) else {
                 NSLog("[gs] session build failed for %@, skipped", id)
+                lastSessionNote = lastSessionNote.isEmpty ? "部分引擎未启动：\(id)" : lastSessionNote + "、" + id
                 continue
             }
             built[id] = s
@@ -245,6 +249,7 @@ final class EngineCore {
         guard !built.isEmpty else {
             // 回退时必须把档位也切回单会话，否则 AppModel 仍按四会话取字幕（会丢本地人/警用）
             mode = .single
+            lastSessionNote = "四会话初始化失败，已自动回退为单会话"
             NSLog("[gs] quad mode produced no session, falling back to single")
             var all: [(OpaquePointer, Int32)] = []
             for (i, idx) in indices.enumerated() { all.append((idx, roles[i])) }

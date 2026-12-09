@@ -86,6 +86,8 @@ final class AppModel: ObservableObject {
     @Published var policeStatus = "未安装"
     @Published var policeHits = 0
     @Published var policeImportLog = ""
+    @Published var engineNote = ""
+    @Published var effectiveMode = 4
     @Published var inputName = "内置麦克风"
     var inputDescription: String { capture.sessionDescription }
 
@@ -289,7 +291,10 @@ final class AppModel: ObservableObject {
 
     private func beginSession(rate: Double) {
         statusText = "加载识别索引…"
-        guard core.makeSession(rate: rate, channels: 1) else {
+        let sessionOK = core.makeSession(rate: rate, channels: 1)
+        engineNote = core.lastSessionNote
+        effectiveMode = core.mode == .single ? 1 : 4
+        guard sessionOK else {
             phase = .error
             statusText = "识别会话创建失败"
             return
@@ -770,6 +775,8 @@ final class AppModel: ObservableObject {
             if core.sampleRate == 0 || abs(core.sampleRate - rate) > 1 {
                 core.mode = settings.engineMode == 1 ? .single : .quad
                 _ = core.makeSession(rate: rate, channels: 1)
+                engineNote = core.lastSessionNote
+                effectiveMode = core.mode == .single ? 1 : 4
                 sessionBuilds += 1
             }
             // 输入路由可能变了（插拔 USB 声卡），重新下发增益/阈值

@@ -83,6 +83,20 @@ struct SettingsView: View {
                      : "单会话装全部库，省电但同时播报只能显示一路")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
+                if !model.engineNote.isEmpty {
+                    HStack(alignment: .top, spacing: 6) {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .foregroundStyle(.orange)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(model.engineNote)
+                                .font(.caption)
+                                .foregroundStyle(.orange)
+                            Text("当前实际档位：\(model.effectiveMode == 1 ? "省电（1 会话）" : "全开（4 会话）")")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
             }
 
 
