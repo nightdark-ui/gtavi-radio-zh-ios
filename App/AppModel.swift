@@ -113,11 +113,35 @@ final class AppModel: ObservableObject {
     /// 串流断开时自动恢复麦克风
     private func handleStreamingEvent(_ message: String) {
         streamingLog = message
-        if message.contains("会话结束") || message.contains("失败") {
-            if streamingActive {
-                stopStreaming()
-            }
+        if message.contains("已连接") {
+            streamRetries = 0
+            return
         }
+        guard message.contains("会话结束") || message.contains("失败") else { return }
+        guard streamingActive else { return }
+
+        // 意外断开：最多自动重连 2 次
+        if streamRetries < 2, let host = lastStreamHost, !savedRegistKey.isEmpty {
+            streamRetries += 1
+            streamingLog = "\(message) · 2 秒后重连（第 \(streamRetries) 次）"
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) { [weak self] in
+                guard let self, self.streamingActive else { return }
+                self.reconnectStreaming(host: host)
+            }
+            return
+        }
+        stopStreaming()
+    }
+
+    private func reconnectStreaming(host: DiscoveredHost) {
+        _ = ChiakiStreamingClient.connect(host: host.address,
+                                          registKey: savedRegistKey,
+                                          psnAccountId: "",
+                                          ps5: host.isPS5,
+                                          engine: core.sessionHandle,
+                                          onEvent: { [weak self] message in
+                                              self?.handleStreamingEvent(message)
+                                          })
     }
     @Published var appVersion: String = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "?"
     @Published var hudPackReady = false
@@ -166,6 +190,8 @@ final class AppModel: ObservableObject {
     // 警用缓冲
     private var policeCueCache: [Int: Cue] = [:]
     private var streamWatchdog: Timer?
+    private var lastStreamHost: DiscoveredHost?
+    private var streamRetries = 0
     private var lastStreamFrames: Int32 = 0
     private var policeLoading: Set<Int> = []
 
@@ -765,6 +791,7 @@ final class AppModel: ObservableObject {
     /// 开始串流：停麦克风，音频改由 PS5 串流提供
     func startStreaming(host: DiscoveredHost, registKey: String, onEvent: @escaping (String) -> Void) {
         stopCaptureForStreaming()
+        lastStreamHost = host
         streamingLog = "连接 \(host.address)…"
         _ = ChiakiStreamingClient.connect(host: host.address,
                                           registKey: registKey,
@@ -779,6 +806,7 @@ final class AppModel: ObservableObject {
 
     /// 停止串流：断开会话并恢复麦克风
     func stopStreaming() {
+        streamRetries = 0
         ChiakiStreamingClient.disconnect()
         resumeCaptureAfterStreaming()
     }
