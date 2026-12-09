@@ -217,19 +217,42 @@ final class EngineCore {
             return true
         }
 
-        // 4 会话：一个库一个会话
+        // 4 会话：一个库一个会话（某一路失败只跳过该路，绝不拖垮整体）
         var built: [String: OpaquePointer] = [:]
         for (i, idx) in indices.enumerated() {
-            let id = packIds[i]
+            let id = i < packIds.count ? packIds[i] : "lib\(i)"
             let isNpc = roles[i] == 1
             let isPolice = roles[i] == 2
             guard let s = buildSession(indexes: [(idx, roles[i])], rate: rate, channels: channels,
                                        withNpc: isNpc, withPolice: isPolice) else {
-                for (_, v) in built { gs_session_destroy(v) }
-                return false
+                NSLog("[gs] session build failed for %@, skipped", id)
+                continue
             }
             built[id] = s
         }
+
+        // 警用包没有 mmap 索引：单独建一个"只有警用"的会话
+        if policeSpec != nil {
+            if let policeSession = buildSession(indexes: [], rate: rate, channels: channels,
+                                                withNpc: false, withPolice: true) {
+                built["police"] = policeSession
+            } else if let npcSession = built["npc"] {
+                NSLog("[gs] police-only session failed, attaching to npc session")
+                attachPoliceIfNeeded(to: npcSession)
+            }
+        }
+
+        guard !built.isEmpty else {
+            NSLog("[gs] quad mode produced no session, falling back to single")
+            var all: [(OpaquePointer, Int32)] = []
+            for (i, idx) in indices.enumerated() { all.append((idx, roles[i])) }
+            guard let s = buildSession(indexes: all, rate: rate, channels: channels,
+                                       withNpc: true, withPolice: true) else { return false }
+            session = s
+            apply(config)
+            return true
+        }
+
         perPack = built
         session = built["radio"] ?? built["music"] ?? built.values.first
         apply(config)
@@ -239,6 +262,8 @@ final class EngineCore {
 
     private func buildSession(indexes: [(OpaquePointer, Int32)], rate: Double, channels: Int32,
                               withNpc: Bool, withPolice: Bool) -> OpaquePointer? {
+        // 警用会话可以没有索引（只挂 police）
+        if indexes.isEmpty && !withPolice { return nil }
         guard let s = gs_session_new() else { return nil }
         for (idx, role) in indexes {
             gs_session_add_index(s, idx, role)
