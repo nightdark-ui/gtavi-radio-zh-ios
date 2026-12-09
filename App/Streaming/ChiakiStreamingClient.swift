@@ -143,7 +143,12 @@ final class ChiakiStreamingClient: StreamingAudioSource {
         return pin.withCString { gs_chiaki_set_pin($0) }
     }
 
-    static func disconnect() { gs_chiaki_disconnect() }
+    static func disconnect() {
+        // 后台执行：chiaki 需要 join 线程，放在主线程会卡 UI 甚至超时被杀
+        DispatchQueue.global(qos: .userInitiated).async {
+            gs_chiaki_disconnect()
+        }
+    }
 
     /// 音频通道统计（确认 Takion 音频是否到达）
     static func audioStats() -> (frames: Int32, channels: Int32, rate: Int32, bits: Int32, lastBytes: Int32) {

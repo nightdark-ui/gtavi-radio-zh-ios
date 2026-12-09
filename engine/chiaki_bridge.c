@@ -445,9 +445,15 @@ void gs_chiaki_disconnect(void)
     if (!gs_session_live) {
         return;
     }
-    chiaki_session_stop(&gs_session);
-    chiaki_session_fini(&gs_session);
     gs_session_live = 0;
+    /* 先切断音频去处，避免回调继续往引擎里推 */
+    gs_engine = NULL;
+
+    chiaki_session_stop(&gs_session);
+    /* 必须等线程真正退出再 fini，否则会 use-after-free 崩溃 */
+    chiaki_session_join(&gs_session);
+    chiaki_session_fini(&gs_session);
+
     if (gs_opus) {
         opus_decoder_destroy(gs_opus);
         gs_opus = NULL;
