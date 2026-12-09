@@ -79,7 +79,7 @@ final class EngineCore {
         case single = 1   // 一个会话装所有库（稳定）
         case dual = 2     // A=电台/音乐，B=本地人/警用（实验）
     }
-    var mode: EngineMode = .quad
+    var mode: EngineMode = .single
     /// 最近一次会话构建的说明（回退/降级时给 UI 提示）
     private(set) var lastSessionNote = ""
     private(set) var lastBuildErrors: [String] = []
