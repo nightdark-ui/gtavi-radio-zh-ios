@@ -5,6 +5,7 @@ struct DebugView: View {
     @State private var registKey = ""
     @State private var sessionLog = ""
     @State private var pin = ""
+    @State private var psnOnlineId = ""
     @ObservedObject var model: AppModel
     @Environment(\.dismiss) private var dismiss
 
@@ -90,6 +91,26 @@ struct DebugView: View {
                     .textFieldStyle(.roundedBorder)
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
+                HStack(spacing: 8) {
+                    TextField("PSN 在线 ID", text: $psnOnlineId)
+                        .textFieldStyle(.roundedBorder)
+                        .autocorrectionDisabled()
+                        .textInputAutocapitalization(.never)
+                    Button("注册主机") {
+                        guard let host = model.discoveredHosts.first else { return }
+                        sessionLog = "注册中…（看主机屏幕上的配对码，填到上面）"
+                        let rc = ChiakiStreamingClient.register(psnOnlineId: psnOnlineId, pin: pin, ps5: host.isPS5) { ok, key, nick in
+                            if ok {
+                                registKey = key
+                                sessionLog = "注册成功：\(nick) · key \(key.prefix(8))…"
+                            } else {
+                                sessionLog = "注册失败（检查 PSN ID / PIN / 是否同一局域网）"
+                            }
+                        }
+                        if rc != 0 { sessionLog = "注册启动失败 rc=\(rc)" }
+                    }
+                    .buttonStyle(.bordered)
+                }
                 HStack {
                     Button("连接选中的主机") {
                         guard let host = model.discoveredHosts.first else { return }

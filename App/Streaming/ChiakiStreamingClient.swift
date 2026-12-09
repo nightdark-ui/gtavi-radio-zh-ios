@@ -43,6 +43,14 @@ protocol StreamingAudioSource: AnyObject {
 // MARK: - 主机发现
 
 private var gsEventSink: ((String) -> Void)?
+private var gsRegSink: ((Bool, String, String) -> Void)?
+
+private func gsRegistTrampoline(_ ok: Int32, _ key: UnsafePointer<CChar>?, _ nick: UnsafePointer<CChar>?, _ user: UnsafeMutableRawPointer?) {
+    let k = key.map { String(cString: $0) } ?? ""
+    let n = nick.map { String(cString: $0) } ?? ""
+    let sink = gsRegSink
+    DispatchQueue.main.async { sink?(ok == 1, k, n) }
+}
 
 private func gsEventTrampoline(_ type: Int32, _ text: UnsafePointer<CChar>?, _ user: UnsafeMutableRawPointer?) {
     let message = text.map { String(cString: $0) } ?? "事件 \(type)"
@@ -109,6 +117,18 @@ final class ChiakiStreamingClient: StreamingAudioSource {
                 psnAccountId.withCString { a in
                     gs_chiaki_connect(h, k, a, ps5 ? 1 : 0, gsEventTrampoline, nil)
                 }
+            }
+        }
+    }
+
+    /// 本地注册主机：PSN 在线 ID + 主机屏幕 PIN → 返回 regist_key
+    static func register(psnOnlineId: String, pin: String, ps5: Bool,
+                         completion: @escaping (Bool, String, String) -> Void) -> Int32 {
+        guard isLinked else { return -1 }
+        gsRegSink = completion
+        return psnOnlineId.withCString { id in
+            pin.withCString { p in
+                gs_chiaki_register(id, p, ps5 ? 1 : 0, gsRegistTrampoline, nil)
             }
         }
     }
