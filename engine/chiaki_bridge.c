@@ -343,17 +343,6 @@ int gs_chiaki_connect(const char *host, const char *regist_key_hex,
     return -5;
 }
 void gs_chiaki_disconnect(void) {}
-void gs_chiaki_set_engine(void *engine_session)
-{
-    gs_engine = (GS_Session *)engine_session;
-}
-
-void gs_chiaki_decoded_stats(int *decoded, int *samples)
-{
-    if (decoded) *decoded = gs_decoded_frames;
-    if (samples) *samples = gs_decoded_samples;
-}
-
 void gs_chiaki_set_engine(void *engine_session) { (void)engine_session; }
 void gs_chiaki_decoded_stats(int *decoded, int *samples)
 {
