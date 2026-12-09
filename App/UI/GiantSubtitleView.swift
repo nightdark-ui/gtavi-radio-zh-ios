@@ -76,7 +76,9 @@ struct GiantSubtitleView: View {
                 .animation(.easeOut(duration: 0.16), value: model.settings.verticalOffset)
 
             Spacer(minLength: 14)
-            policeList
+            if !policeMainMode {
+                policeList
+            }
                 .padding(.trailing, cardVisible ? cardWidth + 10 : 0)
         }
         .onChange(of: model.radioTrack) { _, _ in
@@ -88,6 +90,22 @@ struct GiantSubtitleView: View {
         }
         .padding(.horizontal, horizontalMargin)
         .padding(.bottom, 14)
+        .overlay(alignment: .bottomLeading) {
+            if policeMainMode, let radio = radioText {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("电台").font(.system(size: subSize * 0.55, weight: .semibold))
+                        .foregroundColor(radioBlue.opacity(0.85))
+                    Text(radio)
+                        .font(.system(size: subSize * 0.78, weight: .regular))
+                        .foregroundColor(.white.opacity(0.78))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                }
+                .padding(.leading, 4)
+                .padding(.bottom, 6)
+                .frame(maxWidth: size.width * 0.46, alignment: .leading)
+            }
+        }
         .overlay(alignment: isPhoneIdiom ? .bottomTrailing : .topTrailing) {
             if cardVisible {
                 hudCard
@@ -144,7 +162,7 @@ struct GiantSubtitleView: View {
 
     private var subtitleBlock: some View {
         VStack(spacing: 0) {
-            if let radio = secondaryRadioText {
+            if !policeMainMode, let radio = secondaryRadioText {
                 Text(radioAttributed(radio, size: subSize, withPrefix: showRadioPrefix))
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
@@ -152,7 +170,7 @@ struct GiantSubtitleView: View {
                     .frame(maxWidth: .infinity)
             }
 
-            if !primaryIsNpc, model.settings.layout.usesPrevNext, let prev = model.prevCue, !prev.zh.isEmpty {
+            if !policeMainMode, !primaryIsNpc, model.settings.layout.usesPrevNext, let prev = model.prevCue, !prev.zh.isEmpty {
                 Text(prev.zh)
                     .font(.system(size: subSize, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.22))
@@ -162,7 +180,7 @@ struct GiantSubtitleView: View {
                     .padding(.top, npcSize * 0.5)
             }
 
-            mainLine
+            if policeMainMode { policeCenter } else { mainLine }
 
             if model.isMusicTrack {
                 GeometryReader { geo in
@@ -176,7 +194,7 @@ struct GiantSubtitleView: View {
                 .padding(.top, 8)
             }
 
-            if !primaryIsNpc, model.settings.language != .zh, let src = model.displaySource {
+            if !policeMainMode, !primaryIsNpc, model.settings.language != .zh, let src = model.displaySource {
                 Text(src)
                     .font(.system(size: fitSize(src, base: subSize * 0.95, maxLines: 2), weight: .regular))
                     .foregroundStyle(.white.opacity(0.55))
@@ -186,7 +204,7 @@ struct GiantSubtitleView: View {
                     .padding(.top, 10)
             }
 
-            if !primaryIsNpc, model.settings.layout.usesPrevNext, let next = model.nextCue, !next.zh.isEmpty {
+            if !policeMainMode, !primaryIsNpc, model.settings.layout.usesPrevNext, let next = model.nextCue, !next.zh.isEmpty {
                 Text(next.zh)
                     .font(.system(size: subSize, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.22))
@@ -231,6 +249,12 @@ struct GiantSubtitleView: View {
 
     /// 路人出现时以路人为主字幕
     private var primaryIsNpc: Bool { npcText != nil }
+
+    /// 警用 + 电台同时出现：警用升到中央大字，电台退到左下角
+    private var policeMainMode: Bool { !model.policeLines.isEmpty && radioText != nil }
+
+    /// 中央显示的警用行（最多两行，最新在前）
+    private var policeCenterLines: [PoliceLine] { Array(model.policeLines.prefix(2)) }
 
     /// 同时存在时，电台退为辅助行
     private var secondaryRadioText: String? {
@@ -350,6 +374,26 @@ struct GiantSubtitleView: View {
             .shadow(color: .black.opacity(0.85), radius: 10, x: 0, y: 4)
             .frame(maxWidth: .infinity, minHeight: fitted * 1.1)
             .padding(.top, 8)
+    }
+
+    /// 中央大字警用无线电（最多两行）
+    private var policeCenter: some View {
+        VStack(alignment: .center, spacing: mainSize * 0.06) {
+            ForEach(policeCenterLines) { line in
+                let body = line.zh.isEmpty ? line.src : line.zh
+                let size = fitSize(body, base: mainSize * 0.62, maxLines: 2)
+                (Text(line.speaker.isEmpty ? "警察无线电：" : "警察无线电·\(line.speaker)：")
+                    .foregroundColor(radioYellow)
+                 + Text(body).foregroundColor(.white))
+                    .font(.system(size: size, weight: .bold))
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.6)
+                    .frame(maxWidth: .infinity)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .shadow(color: .black.opacity(0.85), radius: 10, x: 0, y: 4)
     }
 
     private var mainText: String {
