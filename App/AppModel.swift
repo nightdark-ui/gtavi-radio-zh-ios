@@ -568,10 +568,14 @@ final class AppModel: ObservableObject {
             }
         }
 
+        if npcCue != nil, now - npcStamp > 12.0 {
+            npcCue = nil
+        }
         if npcTrackN > 0, !npcCues.isEmpty {
             let pos = npcPos + (now - npcStamp)
-            let cue = Self.nearestCue(npcCues, pos: pos)
+            let cue = Self.cueAt(npcCues, pos: pos)
             if cue != npcCue { npcCue = cue }
+            if cue != nil { npcStamp = now }
         }
 
         prunePoliceLines()
