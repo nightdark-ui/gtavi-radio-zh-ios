@@ -88,28 +88,22 @@ struct GiantSubtitleView: View {
 
     private var subtitleBlock: some View {
         VStack(spacing: 0) {
-            if let npc = model.npcCue, !npc.zh.isEmpty, !model.mainIsNpc {
-                VStack(spacing: npcSize * 0.12) {
-                    Text(displayText(npc))
-                        .font(.system(size: fitSize(displayText(npc), base: npcSize, maxLines: 2), weight: .regular))
-                        .foregroundStyle(.white.opacity(0.86))
+            if let radio = secondaryRadioText {
+                VStack(spacing: 2) {
+                    Text("电台")
+                        .font(.system(size: subSize * 0.62, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.35))
+                    Text(radio)
+                        .font(.system(size: subSize, weight: .regular))
+                        .foregroundStyle(.white.opacity(0.72))
                         .multilineTextAlignment(.center)
                         .lineLimit(2)
                         .minimumScaleFactor(0.6)
                         .frame(maxWidth: .infinity)
-                    if model.settings.language != .zh, !npc.src.isEmpty {
-                        Text(npc.src)
-                            .font(.system(size: npcSize * 0.52, weight: .regular))
-                            .foregroundStyle(.white.opacity(0.45))
-                            .multilineTextAlignment(.center)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.6)
-                            .frame(maxWidth: .infinity)
-                    }
                 }
             }
 
-            if model.settings.layout.usesPrevNext, let prev = model.prevCue, !prev.zh.isEmpty {
+            if !primaryIsNpc, model.settings.layout.usesPrevNext, let prev = model.prevCue, !prev.zh.isEmpty {
                 Text(prev.zh)
                     .font(.system(size: subSize, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.22))
@@ -133,7 +127,7 @@ struct GiantSubtitleView: View {
                 .padding(.top, 8)
             }
 
-            if model.settings.language != .zh, let src = model.displaySource {
+            if !primaryIsNpc, model.settings.language != .zh, let src = model.displaySource {
                 Text(src)
                     .font(.system(size: fitSize(src, base: subSize * 0.95, maxLines: 2), weight: .regular))
                     .foregroundStyle(.white.opacity(0.55))
@@ -143,7 +137,7 @@ struct GiantSubtitleView: View {
                     .padding(.top, 10)
             }
 
-            if model.settings.layout.usesPrevNext, let next = model.nextCue, !next.zh.isEmpty {
+            if !primaryIsNpc, model.settings.layout.usesPrevNext, let next = model.nextCue, !next.zh.isEmpty {
                 Text(next.zh)
                     .font(.system(size: subSize, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.22))
@@ -171,6 +165,28 @@ struct GiantSubtitleView: View {
         let usable = max(120, size.width - horizontalMargin * 2)
         let perLine = usable / base
         return text.count > Int(perLine) ? 2 : 1
+    }
+
+
+    // MARK: - 主次判定（路人优先放大，电台降级为小字）
+
+    private var npcText: String? {
+        guard let npc = model.npcCue, !npc.zh.isEmpty else { return nil }
+        return displayText(npc)
+    }
+
+    private var radioText: String? {
+        guard let cue = model.activeCue, !cue.zh.isEmpty else { return nil }
+        return cue.zh
+    }
+
+    /// 路人出现时以路人为主字幕
+    private var primaryIsNpc: Bool { npcText != nil }
+
+    /// 同时存在时，电台退为辅助行
+    private var secondaryRadioText: String? {
+        guard primaryIsNpc, let radio = radioText else { return nil }
+        return radio
     }
 
     // MARK: - 顶部状态
@@ -247,9 +263,7 @@ struct GiantSubtitleView: View {
     }
 
     private var mainText: String {
-        if model.mainIsNpc, let npc = model.npcCue, !npc.zh.isEmpty {
-            return displayText(npc)
-        }
+        if let npc = npcText { return npc }
         if let cue = model.displayCue {
             if !cue.zh.isEmpty { return cue.zh }
             if !cue.src.isEmpty { return cue.src }
