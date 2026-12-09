@@ -99,7 +99,10 @@ struct DebugView: View {
                     Button("注册主机") {
                         guard let host = model.discoveredHosts.first else { return }
                         sessionLog = "注册中…（看主机屏幕上的配对码，填到上面）"
-                        let rc = ChiakiStreamingClient.register(psnOnlineId: psnOnlineId, pin: pin, ps5: host.isPS5) { ok, key, morning, nick in
+                        let rc = ChiakiStreamingClient.register(host: host.address,
+                                                               psnOnlineId: psnOnlineId,
+                                                               pin: pin,
+                                                               ps5: host.isPS5) { ok, key, morning, nick in
                             if ok {
                                 registKey = key
                                 model.savedMorning = morning
