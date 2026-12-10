@@ -943,6 +943,7 @@ final class AppModel: ObservableObject {
     func startStreaming(address: String, ps5: Bool, registKey: String,
                         onEvent: @escaping (String) -> Void) {
         stopCaptureForStreaming()
+        applyStreamProfile()
         savedHostAddress = address
         UserDefaults.standard.set(address, forKey: "gs.hostAddr")
         lastStreamHost = DiscoveredHost(id: address, name: address, address: address,
@@ -1042,6 +1043,19 @@ final class AppModel: ObservableObject {
         }
     }
 
+    /// 串流专用参数（对齐 Veyra 的数字音频配置）：不放大、静音阈值 -65、9 票 / 1.55
+    private func applyStreamProfile() {
+        var cfg = EngineConfig()
+        cfg.silenceDb = -65
+        cfg.minVotes = 9
+        cfg.margin = 1.55
+        cfg.micGain = 1.0          // 串流是满幅信号，不能再放大
+        cfg.sensitivity = settings.engineSensitivity
+        cfg.micPolicy = 0
+        core.configure(cfg)
+        NSLog("[gs] stream profile applied (gain=1.0 silence=-65 votes=9 margin=1.55)")
+    }
+
     private func stopCaptureForStreaming() {
         capture.onFrames = nil
         capture.stop()
@@ -1051,6 +1065,7 @@ final class AppModel: ObservableObject {
     }
 
     private func resumeCaptureAfterStreaming() {
+        applySettings()   // 恢复麦克风参数（含用户自定义增益）
         streamWatchdog?.invalidate()
         streamWatchdog = nil
         streamingActive = false
