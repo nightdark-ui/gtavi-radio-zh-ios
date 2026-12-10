@@ -332,6 +332,17 @@ struct GiantSubtitleView: View {
 
     // MARK: - 主字幕
 
+    /// 警用文本：前缀按正文 68%（与电台一致）
+    private func policeAttributed(_ line: PoliceLine, size: CGFloat) -> Text {
+        var pre = AttributedString(line.speaker.isEmpty ? "警察无线电：" : "警察无线电·\(line.speaker)：")
+        pre.foregroundColor = radioYellow
+        pre.font = .system(size: size * 0.68, weight: .semibold)
+        var body = AttributedString(line.zh.isEmpty ? line.src : line.zh)
+        body.foregroundColor = .white
+        body.font = .system(size: size, weight: .bold)
+        return Text(pre + body)
+    }
+
     /// 带颜色的前缀（路人=浅粉，警察无线电=浅黄）
     private var mainAttributed: AttributedString {
         if let npc = model.npcCue, !npc.zh.isEmpty, !npc.zh.isEmpty {
@@ -387,10 +398,7 @@ struct GiantSubtitleView: View {
             ForEach(policeCenterLines) { line in
                 let body = line.zh.isEmpty ? line.src : line.zh
                 let size = fitSize(body, base: mainSize * 0.62, maxLines: 2)
-                (Text(line.speaker.isEmpty ? "警察无线电：" : "警察无线电·\(line.speaker)：")
-                    .foregroundColor(radioYellow)
-                 + Text(body).foregroundColor(.white))
-                    .font(.system(size: size, weight: .bold))
+                policeAttributed(line, size: size)
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
                     .minimumScaleFactor(0.6)

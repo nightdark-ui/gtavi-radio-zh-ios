@@ -211,6 +211,7 @@ final class AppModel: ObservableObject {
     private var streamConnected = false
     private var lastKnownStreamFrames: Int32 = 0
     private var streamStallChecks = 0
+    private var streamConnectAt: TimeInterval = 0
     private var policeLoading: Set<Int> = []
 
     // 警情 HUD
@@ -947,6 +948,7 @@ final class AppModel: ObservableObject {
         lastStreamHost = DiscoveredHost(id: address, name: address, address: address,
                                         isPS5: ps5, state: 1, appName: "")
         lastKnownStreamFrames = ChiakiStreamingClient.audioStats().frames
+        streamConnectAt = ProcessInfo.processInfo.systemUptime
         streamingLog = "连接 \(address)…"
         _ = ChiakiStreamingClient.connect(host: address,
                                           registKey: registKey,
@@ -993,7 +995,15 @@ final class AppModel: ObservableObject {
                 self.streamStallChecks = 0
                 return
             }
-            guard self.streamConnected else { return }
+            // 30 秒一帧都没收到 → 假连接，自动断开回退麦克风
+            if !self.streamConnected {
+                if self.streamConnectAt > 0,
+                   ProcessInfo.processInfo.systemUptime - self.streamConnectAt > 30 {
+                    self.streamingLog = "串流 30 秒未收到音频，已断开并回退麦克风"
+                    self.stopStreaming()
+                }
+                return
+            }
             if stats.frames == self.lastStreamFrames {
                 // 静音时主机仍会持续发帧；连续两次（约 10 秒）完全没有新帧才判为卡死
                 self.streamStallChecks += 1

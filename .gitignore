@@ -26,4 +26,4 @@ Support/Info.plist
 # P4 串流静态库（iOS arm64，由 chiaki-spike 产出）
 vendor/chiaki/lib/
 vendor/chiaki/include/
-!vendor/chiaki/chiaki-ios-static.tar.gz
+vendor/chiaki/chiaki-ios-static.tar.gz
