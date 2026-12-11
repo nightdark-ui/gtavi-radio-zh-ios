@@ -602,7 +602,7 @@ final class AppModel: ObservableObject {
         policeLines.insert(line, at: 0)
 
         // 语音播报（仅警用；麦克风模式需接耳机）
-        if settings.policeSpeech, PoliceSpeech.allowed(isStreaming: streamingActive, force: settings.speechForceMic) {
+        if settings.policeSpeech {
             PoliceSpeech.shared.speak(line.zh.isEmpty ? line.src : line.zh)
         }
         if policeLines.count > 4 { policeLines.removeLast(policeLines.count - 4) }
