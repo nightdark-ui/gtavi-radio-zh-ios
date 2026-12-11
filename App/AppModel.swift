@@ -366,7 +366,7 @@ final class AppModel: ObservableObject {
         }
     }
 
-    private func applySettings() {
+    func applySettings() {
         var cfg = EngineConfig()
         cfg.silenceDb = settings.silenceDb
         cfg.minVotes = settings.effectiveMinVotes
