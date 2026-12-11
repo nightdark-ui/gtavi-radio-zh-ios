@@ -64,7 +64,12 @@ final class PoliceSpeech: NSObject, AVSpeechSynthesizerDelegate {
         return l == "zh-cn" || l.hasPrefix("zh-hans") || l == "zh"
     }
 
-    private static let cachedVoices: [AVSpeechSynthesisVoice] = {
+    private static var cachedVoices: [AVSpeechSynthesisVoice] = buildVoices()
+
+    /// 重新扫描系统音色（下载新音色后调用）
+    static func refreshVoices() { cachedVoices = buildVoices() }
+
+    private static func buildVoices() -> [AVSpeechSynthesisVoice] {
         AVSpeechSynthesisVoice.speechVoices()
             .filter { voice in
                 let lang = voice.language.lowercased()
@@ -80,7 +85,7 @@ final class PoliceSpeech: NSObject, AVSpeechSynthesizerDelegate {
                 let bi = preferredNames.firstIndex(of: b.name.lowercased()) ?? Int.max
                 return ai < bi
             }
-    }()
+    }
 
     /// 设备上所有中文音色，按质量从高到低（缓存，避免每次渲染枚举）
     static func chineseVoices() -> [AVSpeechSynthesisVoice] { cachedVoices }

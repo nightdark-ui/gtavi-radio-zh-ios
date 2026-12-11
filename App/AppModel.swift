@@ -1061,6 +1061,11 @@ final class AppModel: ObservableObject {
 
     /// 安全重建：先停定时器，避免 step 与 destroy 并发
     /// 语音播报开关变化：麦克风模式下需要按新类别重启采集（playAndRecord 才能出声）
+    /// 音色列表刷新计数（设置页监听它重建列表）
+    @Published var speechVoiceEpoch = 0
+
+    func refreshSpeechVoices() { speechVoiceEpoch += 1 }
+
     func applySpeechSetting() {
         applySettings()
         guard started, !streamingActive, phase.isRunning else { return }

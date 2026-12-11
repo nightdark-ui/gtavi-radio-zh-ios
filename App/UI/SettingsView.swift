@@ -129,10 +129,16 @@ struct SettingsView: View {
                         set: { model.settings.speechVoiceID = $0; model.applySettings() }
                     )) {
                         Text("自动（最高质量）").tag("")
-                        ForEach(PoliceSpeech.chineseVoices(), id: \.identifier) { voice in
+                        ForEach(model.speechVoiceEpoch >= 0 ? PoliceSpeech.chineseVoices() : [], id: \.identifier) { voice in
                             Text("\(voice.name)（\(PoliceSpeech.languageLabel(voice))·\(PoliceSpeech.qualityLabel(voice))）").tag(voice.identifier)
                         }
                     }
+                    Button("刷新音色列表") {
+                        PoliceSpeech.refreshVoices()
+                        model.refreshSpeechVoices()
+                    }
+                    .font(.caption)
+                    .buttonStyle(.bordered)
                     VStack(alignment: .leading, spacing: 4) {
                         HStack {
                             Text("语速")
