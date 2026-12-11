@@ -555,6 +555,7 @@ final class AppModel: ObservableObject {
     private func ensureNPCTrack(lib: Int, track: Int, pos: Double) {
         if lib == npcLib && track == npcTrackN { return }
         npcLib = lib
+        if npcTrackN != track { lastSpokenNpcText = "" }   // 新对话：允许第一句朗读
         npcTrackN = track
         npcCues = []
         npcCue = nil
