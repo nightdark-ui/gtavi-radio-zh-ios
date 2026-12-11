@@ -40,12 +40,14 @@ final class PoliceSpeech: NSObject, AVSpeechSynthesizerDelegate {
         onFinish?()
     }
 
-    /// 设备上所有中文音色，按质量从高到低
-    static func chineseVoices() -> [AVSpeechSynthesisVoice] {
+    private static let cachedVoices: [AVSpeechSynthesisVoice] = {
         AVSpeechSynthesisVoice.speechVoices()
             .filter { $0.language.lowercased().hasPrefix("zh") }
             .sorted { $0.quality.rawValue > $1.quality.rawValue }
-    }
+    }()
+
+    /// 设备上所有中文音色，按质量从高到低（缓存，避免每次渲染枚举）
+    static func chineseVoices() -> [AVSpeechSynthesisVoice] { cachedVoices }
 
     static func qualityLabel(_ voice: AVSpeechSynthesisVoice) -> String {
         switch voice.quality {

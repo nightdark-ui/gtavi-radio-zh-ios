@@ -32,7 +32,48 @@ final class AudioCapture {
         guard let inputs = session.availableInputs, !inputs.isEmpty else { return }
         if let wired = inputs.first(where: { Self.wiredPorts.contains($0.portType) }) {
             try? session.setPreferredInput(wired)
+            return
         }
+        // 没有有线输入时锁定内置麦克风：否则接蓝牙耳机会把收音切到耳机麦（远离电视，识别率暴跌）
+        if let builtIn = inputs.first(where: { $0.portType == .builtInMic }) {
+            try? session.setPreferredInput(builtIn)
+        }
+    }
+
+    private var routeRestartWork: DispatchWorkItem?
+    private var routeObserver: NSObjectProtocol?
+
+    /// 插拔耳机/蓝牙切换时安全重启采集：先停再起，且防抖
+    private func installRouteObserver() {
+        guard routeObserver == nil else { return }
+        routeObserver = NotificationCenter.default.addObserver(
+            forName: AVAudioSession.routeChangeNotification,
+            object: nil, queue: .main
+        ) { [weak self] _ in
+            self?.handleRouteChange()
+        }
+    }
+
+    private func handleRouteChange() {
+        guard isRunning else { return }
+        routeRestartWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, self.isRunning else { return }
+            self.stop()
+            DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + 0.25) {
+                DispatchQueue.main.async {
+                    do {
+                        _ = try self.activateSession(allowPlayback: true)
+                        try self.startTapping()
+                        NSLog("[gs] capture restarted after route change")
+                    } catch {
+                        NSLog("[gs] route-change restart failed: %@", error.localizedDescription)
+                    }
+                }
+            }
+        }
+        routeRestartWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4, execute: work)
     }
 
     func refreshInputInfo() {
@@ -64,7 +105,7 @@ final class AudioCapture {
                 if allowPlayback {
                     // 需要播放 TTS：必须用 playAndRecord，否则朗读会被系统静音
                     try session.setCategory(.playAndRecord, mode: mode,
-                                            options: [.defaultToSpeaker, .allowBluetooth, .allowBluetoothA2DP])
+                                            options: [.defaultToSpeaker, .allowBluetoothA2DP])
                 } else {
                     try session.setCategory(.record, mode: mode, options: [])
                 }
@@ -93,6 +134,7 @@ final class AudioCapture {
     /// 安装 tap 并启动引擎，返回 tap 实际采样率
     @discardableResult
     func startTapping() throws -> Double {
+        installRouteObserver()
         if tapInstalled { removeTap() }
         let input = engine.inputNode
         let format = input.outputFormat(forBus: 0)
