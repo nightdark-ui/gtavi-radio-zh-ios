@@ -200,6 +200,8 @@ final class AppModel: ObservableObject {
     private var npcVisibleSince: TimeInterval = 0
     private var npcGraceUntil: TimeInterval = 0
     private var enginePosStamp: TimeInterval = 0
+    private var lastSpokenNpcText = ""
+    private var lastSpokenRadioText = ""
     private var npcToken = 0
 
     // 警用缓冲
@@ -378,6 +380,8 @@ final class AppModel: ObservableObject {
         core.configure(cfg)
         core.setPoliceEnabled(settings.enablePolice)
         PoliceSpeech.shared.enabled = settings.policeSpeech
+        PoliceSpeech.shared.enabledRadio = settings.speechRadio
+        PoliceSpeech.shared.enabledNpc = settings.speechNpc
         PoliceSpeech.shared.voiceID = settings.speechVoiceID
         PoliceSpeech.shared.rate = Float(settings.speechRate)
         inputName = capture.inputName
@@ -603,7 +607,7 @@ final class AppModel: ObservableObject {
 
         // 语音播报（仅警用；麦克风模式需接耳机）
         if settings.policeSpeech {
-            PoliceSpeech.shared.speak(line.zh.isEmpty ? line.src : line.zh)
+            PoliceSpeech.shared.speak(line.zh.isEmpty ? line.src : line.zh, channel: .police)
         }
         if policeLines.count > 4 { policeLines.removeLast(policeLines.count - 4) }
 
@@ -676,6 +680,11 @@ final class AppModel: ObservableObject {
             }
             if index >= 0, index < cues.count {
                 let cue = cues[index]
+                let radioBody = cue.zh.isEmpty ? cue.src : cue.zh
+                if settings.speechRadio, radioBody != lastSpokenRadioText, !radioBody.isEmpty {
+                    lastSpokenRadioText = radioBody
+                    PoliceSpeech.shared.speak(radioBody, channel: .radio)
+                }
                 let span = max(0.01, cue.end - cue.start)
                 mainProgress = min(max((pos - cue.start) / span, 0), 1)
             }
@@ -693,7 +702,14 @@ final class AppModel: ObservableObject {
         if core.mode == .single, npcTrackN > 0, !npcCues.isEmpty {
             let pos = npcPos + (now - npcStamp)
             if let cue = Self.cueAt(npcCues, pos: pos) {
-                if cue != npcCue { npcCue = cue }
+                if cue != npcCue {
+                    npcCue = cue
+                    let body = cue.zh.isEmpty ? cue.src : cue.zh
+                    if settings.speechNpc, body != lastSpokenNpcText, !body.isEmpty {
+                        lastSpokenNpcText = body
+                        PoliceSpeech.shared.speak(body, channel: .npc)
+                    }
+                }
                 npcGraceUntil = now + 0.4   // 句间给 0.4 秒宽限，避免闪一下
             } else if now > npcGraceUntil, npcCue != nil {
                 npcCue = nil

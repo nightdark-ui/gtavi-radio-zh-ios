@@ -101,22 +101,29 @@ struct SettingsView: View {
             }
 
 
-            VStack(alignment: .leading, spacing: 8) {
-                Toggle(isOn: Binding(
+            VStack(alignment: .leading, spacing: 10) {
+                Text("语音朗读").font(.subheadline).bold()
+
+                Toggle("警用无线电", isOn: Binding(
                     get: { model.settings.policeSpeech },
                     set: { model.settings.policeSpeech = $0; model.applySpeechSetting() }
-                )) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("警用语音播报")
-                        Text(PoliceSpeech.allowed(isStreaming: model.streamingActive)
-                             ? "用系统音色朗读警用字幕（新播报会打断上一条）"
-                             : "麦克风模式下需要接耳机才能开启（否则会自我回授）")
-                            .font(.caption2)
-                            .foregroundStyle(PoliceSpeech.allowed(isStreaming: model.streamingActive, force: model.settings.speechForceMic) ? Color.secondary : Color.orange)
-                    }
-                }
+                ))
+                Toggle("电台", isOn: Binding(
+                    get: { model.settings.speechRadio },
+                    set: { model.settings.speechRadio = $0; model.applySpeechSetting() }
+                ))
+                Toggle("本地人", isOn: Binding(
+                    get: { model.settings.speechNpc },
+                    set: { model.settings.speechNpc = $0; model.applySpeechSetting() }
+                ))
 
-                if model.settings.policeSpeech {
+                Text(model.streamingActive
+                     ? "串流模式：直接可用。新播报会打断上一条（警用 > 本地人 > 电台）。"
+                     : "麦克风模式：请戴耳机，否则朗读会被麦克风收回去形成回授。")
+                    .font(.caption2)
+                    .foregroundStyle(model.streamingActive ? Color.secondary : Color.orange)
+
+                if model.settings.policeSpeech || model.settings.speechRadio || model.settings.speechNpc {
                     Picker("朗读音色", selection: Binding(
                         get: { model.settings.speechVoiceID },
                         set: { model.settings.speechVoiceID = $0; model.applySettings() }

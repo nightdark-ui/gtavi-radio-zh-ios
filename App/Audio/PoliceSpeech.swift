@@ -5,8 +5,17 @@ import Foundation
 final class PoliceSpeech {
     static let shared = PoliceSpeech()
 
+    enum Channel: Int {
+        case radio = 0
+        case npc = 1
+        case police = 2
+    }
+
     private let synth = AVSpeechSynthesizer()
-    var enabled = false
+    private var currentChannel: Channel?
+    var enabled = false          // 警用
+    var enabledRadio = false     // 电台
+    var enabledNpc = false       // 路人
     var voiceID: String = ""
     var rate: Float = 0.5
     private(set) var spokenCount = 0
@@ -67,10 +76,18 @@ final class PoliceSpeech {
         return force || outputIsHeadphone()
     }
 
-    func speak(_ text: String) {
+    func speak(_ text: String, channel: Channel = .police) {
         let body = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard enabled, !body.isEmpty else { return }
+        guard !body.isEmpty else { return }
+        switch channel {
+        case .police: guard enabled else { return }
+        case .radio: guard enabledRadio else { return }
+        case .npc: guard enabledNpc else { return }
+        }
+        // 高优先级可打断低优先级；低优先级不打断高优先级
         if synth.isSpeaking {
+            let current = currentChannel?.rawValue ?? -1
+            guard channel.rawValue >= current else { return }
             synth.stopSpeaking(at: .immediate)
         }
         let utterance = AVSpeechUtterance(string: body)
@@ -81,6 +98,7 @@ final class PoliceSpeech {
         }
         utterance.rate = rate
         utterance.pitchMultiplier = 1.0
+        currentChannel = channel
         synth.speak(utterance)
         spokenCount += 1
     }
