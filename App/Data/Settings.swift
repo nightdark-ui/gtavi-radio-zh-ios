@@ -57,6 +57,11 @@ struct Settings: Codable, Equatable {
     var fontScale: Double = 1.0
     /// 警用播报保留秒数（最后一条过期后淡出）
     var policeRetentionSec: Double = 15
+    /// 警用语音播报
+    var policeSpeech = false
+    var speechVoiceID = ""
+    var speechRate: Double = 0.5
+
     /// 引擎档位：1=单会话（稳定），4=一库一会话（实验）
     var engineMode: Int = 1
 
@@ -116,7 +121,7 @@ struct Settings: Codable, Equatable {
     // MARK: - 兼容旧版本存储（新字段缺省时不能整份丢弃）
 
     enum CodingKeys: String, CodingKey {
-        case language, fontSize, verticalOffset, layout, fontScale, policeRetentionSec, engineMode, micGain, silenceDb
+        case language, fontSize, verticalOffset, layout, fontScale, policeRetentionSec, engineMode, policeSpeech, speechVoiceID, speechRate, micGain, silenceDb
         case sensitivity, useCustomTuning, customMinVotes, customMargin, customIntervalMs
         case syncOffsetMs, enableRadio, enableMusic, enableNpc, enablePolice
         case showDebugInSettings
@@ -134,6 +139,9 @@ struct Settings: Codable, Equatable {
         fontScale = try container.decodeIfPresent(Double.self, forKey: .fontScale) ?? defaults.fontScale
         policeRetentionSec = try container.decodeIfPresent(Double.self, forKey: .policeRetentionSec) ?? defaults.policeRetentionSec
         engineMode = try container.decodeIfPresent(Int.self, forKey: .engineMode) ?? defaults.engineMode
+        policeSpeech = try container.decodeIfPresent(Bool.self, forKey: .policeSpeech) ?? defaults.policeSpeech
+        speechVoiceID = try container.decodeIfPresent(String.self, forKey: .speechVoiceID) ?? defaults.speechVoiceID
+        speechRate = try container.decodeIfPresent(Double.self, forKey: .speechRate) ?? defaults.speechRate
         micGain = try container.decodeIfPresent(Double.self, forKey: .micGain) ?? defaults.micGain
         silenceDb = try container.decodeIfPresent(Double.self, forKey: .silenceDb) ?? defaults.silenceDb
         sensitivity = try container.decodeIfPresent(Int.self, forKey: .sensitivity) ?? defaults.sensitivity

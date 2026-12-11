@@ -102,6 +102,47 @@ struct SettingsView: View {
 
 
             VStack(alignment: .leading, spacing: 8) {
+                Toggle(isOn: Binding(
+                    get: { model.settings.policeSpeech },
+                    set: { model.settings.policeSpeech = $0; model.applySettings() }
+                )) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("警用语音播报")
+                        Text(PoliceSpeech.allowed(isStreaming: model.streamingActive)
+                             ? "用系统音色朗读警用字幕（新播报会打断上一条）"
+                             : "麦克风模式下需要接耳机才能开启（否则会自我回授）")
+                            .font(.caption2)
+                            .foregroundStyle(PoliceSpeech.allowed(isStreaming: model.streamingActive) ? .secondary : .orange)
+                    }
+                }
+                .disabled(!PoliceSpeech.allowed(isStreaming: model.streamingActive) && !model.settings.policeSpeech)
+
+                if model.settings.policeSpeech {
+                    Picker("朗读音色", selection: Binding(
+                        get: { model.settings.speechVoiceID },
+                        set: { model.settings.speechVoiceID = $0; model.applySettings() }
+                    )) {
+                        Text("自动（最高质量）").tag("")
+                        ForEach(PoliceSpeech.chineseVoices(), id: \.identifier) { voice in
+                            Text("\(voice.name)（\(PoliceSpeech.qualityLabel(voice))）").tag(voice.identifier)
+                        }
+                    }
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack {
+                            Text("语速")
+                            Spacer()
+                            Text(String(format: "%.2f", model.settings.speechRate))
+                                .foregroundStyle(.secondary)
+                        }
+                        Slider(value: Binding(
+                            get: { model.settings.speechRate },
+                            set: { model.settings.speechRate = $0; model.applySettings() }
+                        ), in: 0.4...0.7, step: 0.02)
+                    }
+                }
+            }
+
+            VStack(alignment: .leading, spacing: 8) {
                 HStack {
                     Text("字号倍率")
                     Spacer()
@@ -383,7 +424,7 @@ struct SettingsView: View {
                                                            pin: pinText,
                                                            ps5: ps5) { ok, key, morning, nick in
                             if ok { model.rememberRegistKey(key, morning: morning, psnId: model.savedPsnId) }
-                            model.streamingLog = ok ? "注册成功：\(nick)" : "注册失败"
+                            model.streamingLog = ok ? "注册成功：\(nick)" : "注册失败（PIN 过期 / 主机拒绝 / 账号不匹配）"
                         }
                     }
                     .buttonStyle(.bordered)

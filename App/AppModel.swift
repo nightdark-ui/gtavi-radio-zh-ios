@@ -377,6 +377,9 @@ final class AppModel: ObservableObject {
         cfg.micPolicy = 0
         core.configure(cfg)
         core.setPoliceEnabled(settings.enablePolice)
+        PoliceSpeech.shared.enabled = settings.policeSpeech
+        PoliceSpeech.shared.voiceID = settings.speechVoiceID
+        PoliceSpeech.shared.rate = Float(settings.speechRate)
         inputName = capture.inputName
     }
 
@@ -597,6 +600,11 @@ final class AppModel: ObservableObject {
                               src: cue.src,
                               at: ProcessInfo.processInfo.systemUptime)
         policeLines.insert(line, at: 0)
+
+        // 语音播报（仅警用；麦克风模式需接耳机）
+        if settings.policeSpeech, PoliceSpeech.allowed(isStreaming: streamingActive) {
+            PoliceSpeech.shared.speak(line.zh.isEmpty ? line.src : line.zh)
+        }
         if policeLines.count > 4 { policeLines.removeLast(policeLines.count - 4) }
 
         // 查警情效果包 → 更新顶部通栏

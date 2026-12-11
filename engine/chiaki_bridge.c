@@ -171,6 +171,29 @@ static void gs_session_event_cb(ChiakiEvent *event, void *user)
     gs_ev((int)event->type, text, gs_ev_user);
 }
 
+/* 把用户输入的账号串清洗成纯 ASCII：去空白、全角转半角 */
+static void gs_sanitize_ascii(const char *in, char *out, size_t out_len)
+{
+    size_t j = 0;
+    for (size_t i = 0; in && in[i] && j + 1 < out_len; i++) {
+        unsigned char c = (unsigned char)in[i];
+        if (c == ' ' || c == '\t' || c == '\r' || c == '\n') {
+            continue;
+        }
+        /* UTF-8 全角区（EF BC 80..EF BD 9E）简化处理：常见全角 ASCII 用 3 字节序列 */
+        if (c == 0xEF && (unsigned char)in[i+1] == 0xBC && (unsigned char)in[i+2]) {
+            unsigned cp = 0xFF00 + ((unsigned char)in[i+2] - 0x80);
+            if (cp >= 0xFF01 && cp <= 0xFF5E) {
+                out[j++] = (char)(cp - 0xFEE0);
+                i += 2;
+                continue;
+            }
+        }
+        out[j++] = (char)c;
+    }
+    out[j] = '\0';
+}
+
 static int hex_to_bytes(const char *hex, uint8_t *out, size_t out_len)
 {
     if (!hex) {
@@ -401,18 +424,26 @@ int gs_chiaki_register(const char *host, const char *psn_online_id, const char *
     info.console_pin = pin_value;  // 一并保存，供后续 PSN 唤醒使用
 
     /* PS5 需要 Account-ID（base64，解出来 8 字节）；否则当成 PSN 在线 ID */
+    char cleaned[256];
+    gs_sanitize_ascii(psn_online_id, cleaned, sizeof(cleaned));
+
     uint8_t account_id[CHIAKI_PSN_ACCOUNT_ID_SIZE];
     size_t account_id_size = sizeof(account_id);
     bool used_account_id = false;
-    if (ps5 && chiaki_base64_decode(psn_online_id, strlen(psn_online_id),
-                                    account_id, &account_id_size) == CHIAKI_ERR_SUCCESS
-        && account_id_size == CHIAKI_PSN_ACCOUNT_ID_SIZE) {
-        memcpy(info.psn_account_id, account_id, sizeof(account_id));
-        info.psn_online_id = NULL;
-        used_account_id = true;
+    if (ps5) {
+        if (chiaki_base64_decode(cleaned, strlen(cleaned), account_id, &account_id_size)
+                == CHIAKI_ERR_SUCCESS
+            && account_id_size == CHIAKI_PSN_ACCOUNT_ID_SIZE) {
+            memcpy(info.psn_account_id, account_id, sizeof(account_id));
+            info.psn_online_id = NULL;
+            used_account_id = true;
+        } else {
+            /* PS5 必须用 Account-ID：解码失败就直接报错，不再静默回退成在线 ID */
+            return -7;
+        }
     }
     if (!used_account_id) {
-        info.psn_online_id = psn_online_id;
+        info.psn_online_id = cleaned;
     }
 
     ChiakiErrorCode err = chiaki_regist_start(&gs_regist, &gs_log, &info, gs_regist_event_cb, NULL);
