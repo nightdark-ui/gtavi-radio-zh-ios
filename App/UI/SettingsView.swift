@@ -119,7 +119,7 @@ struct SettingsView: View {
 
                 Text(model.streamingActive
                      ? "串流模式：直接可用。新播报会打断上一条（警用 > 本地人 > 电台）。"
-                     : "麦克风模式：仅支持警用朗读（朗读时会短暂暂停采集）；电台/路人朗读需串流模式。")
+                     : "麦克风模式：外放也可用（朗读声会短暂盖住电视声音，戴耳机效果更好）。")
                     .font(.caption2)
                     .foregroundStyle(model.streamingActive ? Color.secondary : Color.orange)
 
