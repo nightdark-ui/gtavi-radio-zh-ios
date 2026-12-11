@@ -501,6 +501,7 @@ final class AppModel: ObservableObject {
             npcTrackN = -1
             npcCues = []
             npcGraceUntil = 0
+            lastSpokenNpcText = ""
             policeLines = []
         }
     }
@@ -568,6 +569,7 @@ final class AppModel: ObservableObject {
                 self.npcPos = pos
                 self.npcStamp = ProcessInfo.processInfo.systemUptime
                 self.npcCue = Self.nearestCue(list, pos: pos)
+                self.speakNpcIfNeeded()
             }
         }
     }
@@ -626,6 +628,15 @@ final class AppModel: ObservableObject {
         let keep = max(3, settings.policeRetentionSec)
         let filtered = policeLines.filter { now - $0.at <= keep + 2.0 }
         if filtered.count != policeLines.count { policeLines = filtered }
+    }
+
+    /// 本地人朗读：按"文本是否已读过"判断，而不是比较 cue 身份
+    private func speakNpcIfNeeded() {
+        guard settings.speechNpc, let cue = npcCue else { return }
+        let body = cue.zh.isEmpty ? cue.src : cue.zh
+        guard !body.isEmpty, body != lastSpokenNpcText else { return }
+        lastSpokenNpcText = body
+        PoliceSpeech.shared.speak(body, channel: .npc)
     }
 
     private func tick() {
@@ -702,14 +713,8 @@ final class AppModel: ObservableObject {
         if core.mode == .single, npcTrackN > 0, !npcCues.isEmpty {
             let pos = npcPos + (now - npcStamp)
             if let cue = Self.cueAt(npcCues, pos: pos) {
-                if cue != npcCue {
-                    npcCue = cue
-                    let body = cue.zh.isEmpty ? cue.src : cue.zh
-                    if settings.speechNpc, body != lastSpokenNpcText, !body.isEmpty {
-                        lastSpokenNpcText = body
-                        PoliceSpeech.shared.speak(body, channel: .npc)
-                    }
-                }
+                if cue != npcCue { npcCue = cue }
+                speakNpcIfNeeded()
                 npcGraceUntil = now + 0.4   // 句间给 0.4 秒宽限，避免闪一下
             } else if now > npcGraceUntil, npcCue != nil {
                 npcCue = nil
