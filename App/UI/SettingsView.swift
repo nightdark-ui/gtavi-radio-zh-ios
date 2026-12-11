@@ -418,12 +418,19 @@ struct SettingsView: View {
                             return
                         }
                         model.streamingLog = "注册中，请看 PS5 屏幕上的配对码…"
-                        _ = ChiakiStreamingClient.register(host: host,
-                                                           psnOnlineId: model.savedPsnId,
-                                                           pin: pinText,
-                                                           ps5: ps5) { ok, key, morning, nick in
+                        let rc = ChiakiStreamingClient.register(host: host,
+                                                               psnOnlineId: model.savedPsnId,
+                                                               pin: pinText,
+                                                               ps5: ps5) { ok, key, morning, nick in
                             if ok { model.rememberRegistKey(key, morning: morning, psnId: model.savedPsnId) }
                             model.streamingLog = ok ? "注册成功：\(nick)" : "注册失败（PIN 过期 / 主机拒绝 / 账号不匹配）"
+                        }
+                        switch rc {
+                        case 0: break   // 等待异步回调
+                        case -7: model.streamingLog = "Account-ID 格式不对：PS5 需要 base64（8 字节，通常 12 字符，末尾 1 个 =）"
+                        case -1: model.streamingLog = "请先填写 Account-ID 和配对码"
+                        case -2: model.streamingLog = "chiaki 库未链接"
+                        default: model.streamingLog = "注册启动失败 rc=\(rc)"
                         }
                     }
                     .buttonStyle(.bordered)
