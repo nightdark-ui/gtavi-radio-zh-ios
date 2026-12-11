@@ -113,6 +113,9 @@ struct SettingsView: View {
                              : "麦克风模式下需要接耳机才能开启（否则会自我回授）")
                             .font(.caption2)
                             .foregroundStyle(PoliceSpeech.allowed(isStreaming: model.streamingActive) ? Color.secondary : Color.orange)
+                        Text(PoliceSpeech.routeSummary())
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
                     }
                 }
                 .disabled(!PoliceSpeech.allowed(isStreaming: model.streamingActive) && !model.settings.policeSpeech)

@@ -29,12 +29,35 @@ final class PoliceSpeech {
 
     /// 是否接了耳机/蓝牙（麦克风模式下用它判断能否安全朗读）
     static func outputIsHeadphone() -> Bool {
-        let route = AVAudioSession.sharedInstance().currentRoute
+        let session = AVAudioSession.sharedInstance()
         let headphoneTypes: Set<AVAudioSession.Port> = [
             .headphones, .bluetoothA2DP, .bluetoothHFP, .bluetoothLE,
             .usbAudio, .lineOut, .carAudio, .airPlay
         ]
-        return route.outputs.contains { headphoneTypes.contains($0.portType) }
+        let inputHeadphoneTypes: Set<AVAudioSession.Port> = [
+            .bluetoothHFP, .bluetoothLE, .headsetMic, .usbAudio, .lineIn
+        ]
+        // 输出侧（串流/播放会话有效）
+        if session.currentRoute.outputs.contains(where: { headphoneTypes.contains($0.portType) }) {
+            return true
+        }
+        // 输入侧（麦克风会话下 outputs 可能为空，用输入口判断耳机）
+        if session.currentRoute.inputs.contains(where: { inputHeadphoneTypes.contains($0.portType) }) {
+            return true
+        }
+        if let available = session.availableInputs,
+           available.contains(where: { inputHeadphoneTypes.contains($0.portType) }) {
+            return true
+        }
+        return false
+    }
+
+    /// 调试用：当前输入/输出路由
+    static func routeSummary() -> String {
+        let session = AVAudioSession.sharedInstance()
+        let out = session.currentRoute.outputs.map { $0.portType.rawValue }.joined(separator: ",")
+        let inp = session.currentRoute.inputs.map { $0.portType.rawValue }.joined(separator: ",")
+        return "输出[\(out.isEmpty ? "无" : out)] 输入[\(inp.isEmpty ? "无" : inp)]"
     }
 
     /// 当前是否允许朗读：串流模式总是允许；麦克风模式必须接耳机
