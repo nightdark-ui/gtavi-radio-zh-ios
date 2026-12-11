@@ -119,7 +119,6 @@ final class AudioCapture {
 
     /// 只重启引擎与 tap，**不解激活 AVAudioSession**。
     /// 解/复 session 会再次触发 configurationChange / routeChange，把自己打成重启死循环。
-    @discardableResult
     private var pausedForSpeech = false
 
     /// 朗读前暂停采集，避免 TTS 与采集同时占用音频单元导致崩溃
@@ -143,6 +142,7 @@ final class AudioCapture {
         }
     }
 
+    @discardableResult
     func restartTap() throws -> Double {
         if engine.isRunning { engine.stop() }
         engine.reset()
