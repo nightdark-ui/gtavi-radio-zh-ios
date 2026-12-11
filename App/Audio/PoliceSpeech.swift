@@ -13,7 +13,8 @@ final class PoliceSpeech: NSObject, AVSpeechSynthesizerDelegate {
 
     private let synth = AVSpeechSynthesizer()
     private var currentChannel: Channel?
-    private var pending: (text: String, channel: Channel)?
+    private var pending: [(text: String, channel: Channel)] = []
+    private let maxPending = 3
     var enabled = false          // 警用
     var enabledRadio = false     // 电台
     var enabledNpc = false       // 路人
@@ -36,8 +37,8 @@ final class PoliceSpeech: NSObject, AVSpeechSynthesizerDelegate {
     func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
         onFinish?()
         currentChannel = nil
-        if let next = pending {
-            pending = nil
+        if !pending.isEmpty {
+            let next = pending.removeFirst()
             start(next.text, channel: next.channel)
         }
     }
@@ -120,11 +121,14 @@ final class PoliceSpeech: NSObject, AVSpeechSynthesizerDelegate {
         if channel.rawValue > current.rawValue {
             // 高优先级打断低优先级
             synth.stopSpeaking(at: .immediate)
-            pending = nil
+            pending.removeAll()
             start(body, channel: channel)
         } else if channel == current {
-            // 同级：排队（最多 1 条，新句覆盖旧排队）
-            pending = (body, channel)
+            // 同级：排队（最多 3 条；满了丢最旧的，保证不越读越落后）
+            pending.append((body, channel))
+            if pending.count > maxPending {
+                pending.removeFirst(pending.count - maxPending)
+            }
         }
         // 低优先级：直接跳过
     }
@@ -144,7 +148,7 @@ final class PoliceSpeech: NSObject, AVSpeechSynthesizerDelegate {
     }
 
     func stop() {
-        pending = nil
+        pending.removeAll()
         if synth.isSpeaking {
             synth.stopSpeaking(at: .immediate)
         }
