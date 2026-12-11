@@ -115,7 +115,6 @@ struct SettingsView: View {
                             .foregroundStyle(PoliceSpeech.allowed(isStreaming: model.streamingActive, force: model.settings.speechForceMic) ? Color.secondary : Color.orange)
                     }
                 }
-                .disabled(!PoliceSpeech.allowed(isStreaming: model.streamingActive) && !model.settings.policeSpeech)
 
                 if model.settings.policeSpeech {
                     Picker("朗读音色", selection: Binding(
