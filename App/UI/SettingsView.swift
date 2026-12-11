@@ -112,10 +112,17 @@ struct SettingsView: View {
                              ? "用系统音色朗读警用字幕（新播报会打断上一条）"
                              : "麦克风模式下需要接耳机才能开启（否则会自我回授）")
                             .font(.caption2)
-                            .foregroundStyle(PoliceSpeech.allowed(isStreaming: model.streamingActive) ? Color.secondary : Color.orange)
+                            .foregroundStyle(PoliceSpeech.allowed(isStreaming: model.streamingActive, force: model.settings.speechForceMic) ? Color.secondary : Color.orange)
                         Text(PoliceSpeech.routeSummary())
                             .font(.caption2)
                             .foregroundStyle(.secondary)
+                        if !model.streamingActive {
+                            Toggle("我已戴耳机（允许麦克风模式下朗读）", isOn: Binding(
+                                get: { model.settings.speechForceMic },
+                                set: { model.settings.speechForceMic = $0; model.applySettings() }
+                            ))
+                            .font(.caption)
+                        }
                     }
                 }
                 .disabled(!PoliceSpeech.allowed(isStreaming: model.streamingActive) && !model.settings.policeSpeech)

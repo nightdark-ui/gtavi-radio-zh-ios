@@ -61,9 +61,9 @@ final class PoliceSpeech {
     }
 
     /// 当前是否允许朗读：串流模式总是允许；麦克风模式必须接耳机
-    static func allowed(isStreaming: Bool) -> Bool {
+    static func allowed(isStreaming: Bool, force: Bool = false) -> Bool {
         if isStreaming { return true }
-        return outputIsHeadphone()
+        return force || outputIsHeadphone()
     }
 
     func speak(_ text: String) {
