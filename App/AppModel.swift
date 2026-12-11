@@ -379,6 +379,14 @@ final class AppModel: ObservableObject {
         cfg.micPolicy = 0
         core.configure(cfg)
         core.setPoliceEnabled(settings.enablePolice)
+        PoliceSpeech.shared.onStart = { [weak self] in
+            guard let self, !self.streamingActive else { return }
+            self.capture.pauseForSpeech()
+        }
+        PoliceSpeech.shared.onFinish = { [weak self] in
+            guard let self, !self.streamingActive else { return }
+            self.capture.resumeAfterSpeech()
+        }
         PoliceSpeech.shared.enabled = settings.policeSpeech
         PoliceSpeech.shared.enabledRadio = settings.speechRadio
         PoliceSpeech.shared.enabledNpc = settings.speechNpc
@@ -681,7 +689,7 @@ final class AppModel: ObservableObject {
             if index >= 0, index < cues.count {
                 let cue = cues[index]
                 let radioBody = cue.zh.isEmpty ? cue.src : cue.zh
-                if settings.speechRadio, radioBody != lastSpokenRadioText, !radioBody.isEmpty {
+                if settings.speechRadio, streamingActive, radioBody != lastSpokenRadioText, !radioBody.isEmpty {
                     lastSpokenRadioText = radioBody
                     PoliceSpeech.shared.speak(radioBody, channel: .radio)
                 }
@@ -705,7 +713,7 @@ final class AppModel: ObservableObject {
                 if cue != npcCue {
                     npcCue = cue
                     let body = cue.zh.isEmpty ? cue.src : cue.zh
-                    if settings.speechNpc, body != lastSpokenNpcText, !body.isEmpty {
+                    if settings.speechNpc, streamingActive, body != lastSpokenNpcText, !body.isEmpty {
                         lastSpokenNpcText = body
                         PoliceSpeech.shared.speak(body, channel: .npc)
                     }

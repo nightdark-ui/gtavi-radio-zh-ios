@@ -2,7 +2,7 @@ import AVFoundation
 import Foundation
 
 /// 警用字幕语音播报（离线，系统音色）
-final class PoliceSpeech {
+final class PoliceSpeech: NSObject, AVSpeechSynthesizerDelegate {
     static let shared = PoliceSpeech()
 
     enum Channel: Int {
@@ -20,7 +20,25 @@ final class PoliceSpeech {
     var rate: Float = 0.5
     private(set) var spokenCount = 0
 
-    private init() {}
+    var onStart: (() -> Void)?
+    var onFinish: (() -> Void)?
+
+    private override init() {
+        super.init()
+        synth.delegate = self
+    }
+
+    func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didStart utterance: AVSpeechUtterance) {
+        onStart?()
+    }
+
+    func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
+        onFinish?()
+    }
+
+    func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) {
+        onFinish?()
+    }
 
     /// 设备上所有中文音色，按质量从高到低
     static func chineseVoices() -> [AVSpeechSynthesisVoice] {
