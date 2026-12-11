@@ -48,14 +48,50 @@ final class PoliceSpeech: NSObject, AVSpeechSynthesizerDelegate {
         currentChannel = nil
     }
 
+    /// Apple 的"特效音色"（novelty），读中文很怪，一律排除
+    private static let noveltyNames: Set<String> = [
+        "eddy", "flo", "grandma", "grandpa", "reed", "rocko", "sandy",
+        "albert", "bad news", "bahh", "bells", "boing", "bubbles", "jester",
+        "organ", "superstar", "trinoids", "whisper", "wobble", "zarvox",
+        "jingle", "kathy", "princess", "ralph", "fred", "junior", "agnes"
+    ]
+
+    /// 标准普通话音色的优先顺序
+    private static let preferredNames: [String] = ["yue", "yu-shu", "tingting", "ting-ting", "lili", "meijia"]
+
+    private static func isMandarin(_ language: String) -> Bool {
+        let l = language.lowercased()
+        return l == "zh-cn" || l.hasPrefix("zh-hans") || l == "zh"
+    }
+
     private static let cachedVoices: [AVSpeechSynthesisVoice] = {
         AVSpeechSynthesisVoice.speechVoices()
-            .filter { $0.language.lowercased().hasPrefix("zh") }
-            .sorted { $0.quality.rawValue > $1.quality.rawValue }
+            .filter { voice in
+                let lang = voice.language.lowercased()
+                guard lang.hasPrefix("zh") else { return false }
+                return !noveltyNames.contains(voice.name.lowercased())
+            }
+            .sorted { a, b in
+                // 1) 普通话优先 2) 质量高优先 3) 常用音色优先
+                let am = isMandarin(a.language), bm = isMandarin(b.language)
+                if am != bm { return am }
+                if a.quality.rawValue != b.quality.rawValue { return a.quality.rawValue > b.quality.rawValue }
+                let ai = preferredNames.firstIndex(of: a.name.lowercased()) ?? Int.max
+                let bi = preferredNames.firstIndex(of: b.name.lowercased()) ?? Int.max
+                return ai < bi
+            }
     }()
 
     /// 设备上所有中文音色，按质量从高到低（缓存，避免每次渲染枚举）
     static func chineseVoices() -> [AVSpeechSynthesisVoice] { cachedVoices }
+
+    static func languageLabel(_ voice: AVSpeechSynthesisVoice) -> String {
+        let l = voice.language.lowercased()
+        if isMandarin(voice.language) { return "普通话" }
+        if l.hasPrefix("zh-hk") { return "粤语" }
+        if l.hasPrefix("zh-tw") || l.hasPrefix("zh-hant") { return "台湾" }
+        return voice.language
+    }
 
     static func qualityLabel(_ voice: AVSpeechSynthesisVoice) -> String {
         switch voice.quality {

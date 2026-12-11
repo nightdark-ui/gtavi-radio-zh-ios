@@ -130,7 +130,7 @@ struct SettingsView: View {
                     )) {
                         Text("自动（最高质量）").tag("")
                         ForEach(PoliceSpeech.chineseVoices(), id: \.identifier) { voice in
-                            Text("\(voice.name)（\(PoliceSpeech.qualityLabel(voice))）").tag(voice.identifier)
+                            Text("\(voice.name)（\(PoliceSpeech.languageLabel(voice))·\(PoliceSpeech.qualityLabel(voice))）").tag(voice.identifier)
                         }
                     }
                     VStack(alignment: .leading, spacing: 4) {
