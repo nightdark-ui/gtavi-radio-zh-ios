@@ -200,7 +200,6 @@ final class AppModel: ObservableObject {
     private var npcVisibleSince: TimeInterval = 0
     private var npcGraceUntil: TimeInterval = 0
     private var enginePosStamp: TimeInterval = 0
-    private var policeSpeechApplied = false
     private var npcToken = 0
 
     // 警用缓冲
@@ -379,21 +378,6 @@ final class AppModel: ObservableObject {
         core.configure(cfg)
         core.setPoliceEnabled(settings.enablePolice)
         PoliceSpeech.shared.enabled = settings.policeSpeech
-        // 开关变化时重配音频会话（录音 <-> 录音+播放）
-        if policeSpeechApplied != settings.policeSpeech {
-            policeSpeechApplied = settings.policeSpeech
-            if !streamingActive, phase.isRunning {
-                DispatchQueue.main.async { [weak self] in
-                    guard let self else { return }
-                    do {
-                        _ = try self.capture.activateSession(allowPlayback: self.settings.policeSpeech)
-                        _ = try self.capture.restartTap()
-                    } catch {
-                        NSLog("[gs] speech session switch failed: %@", error.localizedDescription)
-                    }
-                }
-            }
-        }
         PoliceSpeech.shared.voiceID = settings.speechVoiceID
         PoliceSpeech.shared.rate = Float(settings.speechRate)
         inputName = capture.inputName
@@ -1054,6 +1038,13 @@ final class AppModel: ObservableObject {
     }
 
     /// 安全重建：先停定时器，避免 step 与 destroy 并发
+    /// 语音播报开关变化：麦克风模式下需要按新类别重启采集（playAndRecord 才能出声）
+    func applySpeechSetting() {
+        applySettings()
+        guard started, !streamingActive, phase.isRunning else { return }
+        rebuildEngine()
+    }
+
     private func rebuildEngine() {
         stopTimers()
         capture.onFrames = nil

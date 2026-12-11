@@ -104,7 +104,7 @@ struct SettingsView: View {
             VStack(alignment: .leading, spacing: 8) {
                 Toggle(isOn: Binding(
                     get: { model.settings.policeSpeech },
-                    set: { model.settings.policeSpeech = $0; model.applySettings() }
+                    set: { model.settings.policeSpeech = $0; model.applySpeechSetting() }
                 )) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("警用语音播报")
