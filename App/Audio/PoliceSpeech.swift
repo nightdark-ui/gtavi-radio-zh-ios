@@ -9,6 +9,7 @@ final class PoliceSpeech {
     var enabled = false
     var voiceID: String = ""
     var rate: Float = 0.5
+    private(set) var spokenCount = 0
 
     private init() {}
 
@@ -81,6 +82,7 @@ final class PoliceSpeech {
         utterance.rate = rate
         utterance.pitchMultiplier = 1.0
         synth.speak(utterance)
+        spokenCount += 1
     }
 
     func stop() {

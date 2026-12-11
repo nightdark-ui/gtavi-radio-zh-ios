@@ -50,7 +50,7 @@ final class AudioCapture {
 
     /// 配置并激活 AVAudioSession，返回硬件采样率（通常 48000）
     @discardableResult
-    func activateSession() throws -> Double {
+    func activateSession(allowPlayback: Bool = false) throws -> Double {
         let session = AVAudioSession.sharedInstance()
         // 先彻底关掉旧会话，避免"刚停又启"被系统拒绝（OSStatus 561017449 一类）
         try? session.setActive(false, options: [.notifyOthersOnDeactivation])
@@ -61,7 +61,13 @@ final class AudioCapture {
         // 优先 .measurement（不加料），失败再退回 .default
         for mode in [AVAudioSession.Mode.measurement, .default] {
             do {
-                try session.setCategory(.record, mode: mode, options: [])
+                if allowPlayback {
+                    // 需要播放 TTS：必须用 playAndRecord，否则朗读会被系统静音
+                    try session.setCategory(.playAndRecord, mode: mode,
+                                            options: [.defaultToSpeaker, .allowBluetooth, .allowBluetoothA2DP])
+                } else {
+                    try session.setCategory(.record, mode: mode, options: [])
+                }
                 try? session.setPreferredSampleRate(48_000)
                 try? session.setPreferredIOBufferDuration(0.01)
                 try? session.setPreferredInputNumberOfChannels(1)
