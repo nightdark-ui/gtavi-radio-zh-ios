@@ -13,6 +13,7 @@ final class PoliceSpeech: NSObject, AVSpeechSynthesizerDelegate {
 
     private let synth = AVSpeechSynthesizer()
     private var currentChannel: Channel?
+    private var pending: (text: String, channel: Channel)?
     var enabled = false          // 警用
     var enabledRadio = false     // 电台
     var enabledNpc = false       // 路人
@@ -34,10 +35,16 @@ final class PoliceSpeech: NSObject, AVSpeechSynthesizerDelegate {
 
     func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
         onFinish?()
+        currentChannel = nil
+        if let next = pending {
+            pending = nil
+            start(next.text, channel: next.channel)
+        }
     }
 
     func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) {
         onFinish?()
+        currentChannel = nil
     }
 
     private static let cachedVoices: [AVSpeechSynthesisVoice] = {
@@ -104,12 +111,25 @@ final class PoliceSpeech: NSObject, AVSpeechSynthesizerDelegate {
         case .radio: guard enabledRadio else { return }
         case .npc: guard enabledNpc else { return }
         }
-        // 高优先级可打断低优先级；低优先级不打断高优先级
-        if synth.isSpeaking {
-            let current = currentChannel?.rawValue ?? -1
-            guard channel.rawValue >= current else { return }
-            synth.stopSpeaking(at: .immediate)
+
+        guard let current = currentChannel, synth.isSpeaking else {
+            start(body, channel: channel)
+            return
         }
+
+        if channel.rawValue > current.rawValue {
+            // 高优先级打断低优先级
+            synth.stopSpeaking(at: .immediate)
+            pending = nil
+            start(body, channel: channel)
+        } else if channel == current {
+            // 同级：排队（最多 1 条，新句覆盖旧排队）
+            pending = (body, channel)
+        }
+        // 低优先级：直接跳过
+    }
+
+    private func start(_ body: String, channel: Channel) {
         let utterance = AVSpeechUtterance(string: body)
         if !voiceID.isEmpty, let voice = AVSpeechSynthesisVoice(identifier: voiceID) {
             utterance.voice = voice
@@ -124,6 +144,7 @@ final class PoliceSpeech: NSObject, AVSpeechSynthesizerDelegate {
     }
 
     func stop() {
+        pending = nil
         if synth.isSpeaking {
             synth.stopSpeaking(at: .immediate)
         }
