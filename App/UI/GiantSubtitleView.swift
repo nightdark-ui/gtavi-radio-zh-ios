@@ -334,7 +334,11 @@ struct GiantSubtitleView: View {
         .padding(.top, 16)
         .padding(.bottom, 12)
         .overlay(alignment: .bottom) {
-            Rectangle().fill(.white.opacity(0.08)).frame(height: 1)
+            Rectangle()
+                .fill(.white.opacity(0.08))
+                .frame(height: 1)
+                .opacity(model.chromeVisible ? 1 : 0)
+                .animation(.easeInOut(duration: 0.35), value: model.chromeVisible)
         }
     }
 
