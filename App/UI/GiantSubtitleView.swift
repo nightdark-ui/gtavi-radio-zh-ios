@@ -113,7 +113,6 @@ struct GiantSubtitleView: View {
         .overlay(alignment: isPhoneIdiom ? .bottomTrailing : .topTrailing) {
             if cardVisible {
                 hudCard
-                    .opacity(chromeVisible ? 1 : 0)
                     .padding(.top, isPhoneIdiom ? 0 : barSize * 4.4)
                     .padding(.bottom, isPhoneIdiom ? 14 : 0)
                     .padding(.trailing, 4)
