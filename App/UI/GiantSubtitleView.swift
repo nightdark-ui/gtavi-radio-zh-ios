@@ -10,6 +10,10 @@ import UIKit
 struct GiantSubtitleView: View {
     @ObservedObject var model: AppModel
     @State private var showRadioPrefix = true
+    /// 顶栏（intelBar 含分隔线）的实际高度，用于点击位置分流
+    @State private var topBarHeight: CGFloat = 0
+    /// 打开设置面板
+    var onOpenSettings: (() -> Void)?
     let size: CGSize
 
     private var scale: CGFloat { min(max(CGFloat(model.settings.fontScale), 0.8), 1.4) }
@@ -69,6 +73,13 @@ struct GiantSubtitleView: View {
     var body: some View {
         VStack(spacing: 0) {
             intelBar
+                // 量出顶栏实际高度，供点击分流判定（hudLine2 出现时高度会变化）
+                .background(
+                    GeometryReader { geo in
+                        Color.clear.onAppear { topBarHeight = geo.size.height }
+                            .onChange(of: geo.size.height) { _, h in topBarHeight = h }
+                    }
+                )
             Spacer(minLength: 6)
 
             subtitleBlock
@@ -117,7 +128,18 @@ struct GiantSubtitleView: View {
         }
         .animation(.easeInOut(duration: 0.3), value: model.hudRows.count)
         .contentShape(Rectangle())
-        .onTapGesture { model.revealChrome() }
+        // 按点击位置分流：
+        // - 顶栏（intelBar 高度以内，横向全屏）→ 只唤回顶栏，不切换显隐；
+        //   整条顶栏都算，避免「状态行不响应、两侧空隙却切换」的割裂行为
+        // - 其余区域 → 切换顶栏显隐（可见时立即隐藏并停掉计时，隐藏时唤回并重新计时）
+        .onTapGesture { location in
+            if location.y <= topBarHeight {
+                // 顶栏点击只唤回，不切换显隐
+                model.revealChrome()
+            } else {
+                model.toggleChrome()
+            }
+        }
         .onAppear { model.revealChromeIfNeeded() }
     }
 
@@ -272,6 +294,33 @@ struct GiantSubtitleView: View {
 
     // MARK: - 顶部状态
 
+    /// 顶栏右端为齿轮预留的宽度：44pt 命中区 + 6pt 右边距 + 1pt 文字间隙。
+    /// 视觉圆钮（28pt）居中于命中区，实际视觉间距约 9pt，与左侧音源圆点和文字的间隔接近。
+    private let gearSlot: CGFloat = 51
+
+    /// 顶栏右端的设置按钮：命中区 44×44（HIG 最小可点尺寸），
+    /// 视觉圆钮更小并随字号缩放。
+    /// 以 overlay 叠在状态行末端，不参与布局，故不改变状态行高度与分隔线位置。
+    private var settingsButton: some View {
+        let glyph = min(max(barSize * 1.15, 14), 18)
+        return Button {
+            // 点击时立即重置淡出计时，避免点下去的同时顶栏正在淡出
+            model.revealChrome()
+            onOpenSettings?()
+        } label: {
+            Image(systemName: "gearshape.fill")
+                .font(.system(size: glyph, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.85))
+                .frame(width: 28, height: 28)
+                .background(Circle().fill(Color.white.opacity(0.10)))
+        }
+        .buttonStyle(.plain)
+        .frame(width: 44, height: 44)
+        .contentShape(Circle())
+        .opacity(model.chromeVisible ? 1 : 0)
+        .animation(.easeInOut(duration: 0.35), value: model.chromeVisible)
+    }
+
     private var intelBar: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 10) {
@@ -321,6 +370,13 @@ struct GiantSubtitleView: View {
                     .font(.system(size: barSize * 0.72, design: .monospaced))
                     .foregroundStyle(.white.opacity(0.32))
             }
+            // 文字行右侧为齿轮留位，统计文字不会伸到按钮底下
+            .padding(.trailing, gearSlot)
+            // 齿轮叠在状态行右端：叠放不参与布局，故不改变状态行高度与分隔线位置
+            .overlay(alignment: .trailing) {
+                settingsButton
+                    .padding(.trailing, 6)
+            }
 
             if !model.hudLine2.isEmpty {
                 Text(model.hudLine2)
@@ -329,6 +385,8 @@ struct GiantSubtitleView: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
                     .padding(.leading, barSize * 0.95)
+                    // 同样为齿轮留位，避免长文字伸到按钮下方
+                    .padding(.trailing, gearSlot)
             }
         }
         .padding(.top, 16)
