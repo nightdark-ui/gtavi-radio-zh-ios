@@ -470,4 +470,13 @@ struct GiantSubtitleView: View {
         let prefix = speaker.isEmpty ? "本地人" : speaker
         return "\(prefix)：\(cue.zh)"
     }
+
+    /// 顶部信息显示 5 秒后自动隐藏，点屏幕重新显示
+    private func revealChrome() {
+        chromeTask?.cancel()
+        chromeVisible = true
+        let work = DispatchWorkItem { chromeVisible = false }
+        chromeTask = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5.0, execute: work)
+    }
 }
