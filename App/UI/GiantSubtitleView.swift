@@ -10,6 +10,8 @@ import UIKit
 struct GiantSubtitleView: View {
     @ObservedObject var model: AppModel
     @State private var showRadioPrefix = true
+    @State private var chromeVisible = true
+    @State private var chromeTask: DispatchWorkItem?
     let size: CGSize
 
     private var scale: CGFloat { min(max(CGFloat(model.settings.fontScale), 0.8), 1.4) }
