@@ -14,6 +14,8 @@ final class PoliceSpeech: NSObject, AVSpeechSynthesizerDelegate {
     private let synth = AVSpeechSynthesizer()
     private var currentChannel: Channel?
     private var pending: [(text: String, channel: Channel)] = []
+    private var lastBody = ""
+    private var lastBodyAt: TimeInterval = 0
     private let maxPending = 3
     var enabled = false          // 警用
     var enabledRadio = false     // 电台
@@ -153,6 +155,14 @@ final class PoliceSpeech: NSObject, AVSpeechSynthesizerDelegate {
         case .radio: guard enabledRadio else { return }
         case .npc: guard enabledNpc else { return }
         }
+
+        // 识别抖动会重复同一句：短时间内相同文本只读一次
+        let now = ProcessInfo.processInfo.systemUptime
+        if body == lastBody, now - lastBodyAt < 20 {
+            return
+        }
+        lastBody = body
+        lastBodyAt = now
 
         guard let current = currentChannel, synth.isSpeaking else {
             start(body, channel: channel)

@@ -69,6 +69,8 @@ struct GiantSubtitleView: View {
     var body: some View {
         VStack(spacing: 0) {
             intelBar
+                .opacity(chromeVisible ? 1 : 0)
+                .animation(.easeInOut(duration: 0.35), value: chromeVisible)
             Spacer(minLength: 6)
 
             subtitleBlock
@@ -109,6 +111,7 @@ struct GiantSubtitleView: View {
         .overlay(alignment: isPhoneIdiom ? .bottomTrailing : .topTrailing) {
             if cardVisible {
                 hudCard
+                    .opacity(chromeVisible ? 1 : 0)
                     .padding(.top, isPhoneIdiom ? 0 : barSize * 4.4)
                     .padding(.bottom, isPhoneIdiom ? 14 : 0)
                     .padding(.trailing, 4)
@@ -116,6 +119,9 @@ struct GiantSubtitleView: View {
             }
         }
         .animation(.easeInOut(duration: 0.3), value: model.hudRows.count)
+        .contentShape(Rectangle())
+        .onTapGesture { revealChrome() }
+        .onAppear { revealChrome() }
     }
 
     /// 右侧详细警情卡（仅 iPad 宽屏）
