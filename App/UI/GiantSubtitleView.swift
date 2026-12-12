@@ -285,7 +285,7 @@ struct GiantSubtitleView: View {
                         .lineLimit(1)
                 }
                 .opacity(model.chromeVisible ? 1 : 0)
-                .animation(.easeInOut(duration: 0.35), value: chromeVisible)
+                .animation(.easeInOut(duration: 0.35), value: model.chromeVisible)
 
                 if !model.hudLine1.isEmpty {
                     Text(model.hudLine1)
