@@ -1064,6 +1064,26 @@ final class AppModel: ObservableObject {
     /// 音色列表刷新计数（设置页监听它重建列表）
     @Published var speechVoiceEpoch = 0
 
+    /// 主界面顶部信息是否可见（5 秒后自动隐藏，点屏幕恢复）
+    @Published var chromeVisible = true
+    private var chromeTimer: Timer?
+    private var chromeScheduled = false
+
+    /// onAppear 用：只在首次调度，视图重建不重置计时
+    func revealChromeIfNeeded() {
+        guard !chromeScheduled else { return }
+        revealChrome()
+    }
+
+    func revealChrome() {
+        chromeTimer?.invalidate()
+        chromeScheduled = true
+        chromeVisible = true
+        chromeTimer = Timer.scheduledTimer(withTimeInterval: 5.0, repeats: false) { [weak self] _ in
+            self?.chromeVisible = false
+        }
+    }
+
     func refreshSpeechVoices() { speechVoiceEpoch += 1 }
 
     func applySpeechSetting() {

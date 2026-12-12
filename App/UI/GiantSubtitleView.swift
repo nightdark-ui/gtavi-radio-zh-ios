@@ -10,8 +10,6 @@ import UIKit
 struct GiantSubtitleView: View {
     @ObservedObject var model: AppModel
     @State private var showRadioPrefix = true
-    @State private var chromeVisible = true
-    @State private var chromeTask: DispatchWorkItem?
     let size: CGSize
 
     private var scale: CGFloat { min(max(CGFloat(model.settings.fontScale), 0.8), 1.4) }
@@ -119,8 +117,8 @@ struct GiantSubtitleView: View {
         }
         .animation(.easeInOut(duration: 0.3), value: model.hudRows.count)
         .contentShape(Rectangle())
-        .onTapGesture { revealChrome() }
-        .onAppear { revealChrome() }
+        .onTapGesture { model.revealChrome() }
+        .onAppear { model.revealChromeIfNeeded() }
     }
 
     /// 右侧详细警情卡（仅 iPad 宽屏）
@@ -286,7 +284,7 @@ struct GiantSubtitleView: View {
                         .foregroundStyle(model.streamingActive ? streamPink : micYellow)
                         .lineLimit(1)
                 }
-                .opacity(chromeVisible ? 1 : 0)
+                .opacity(model.chromeVisible ? 1 : 0)
                 .animation(.easeInOut(duration: 0.35), value: chromeVisible)
 
                 if !model.hudLine1.isEmpty {
@@ -314,12 +312,12 @@ struct GiantSubtitleView: View {
 
                 if model.votes > 0 {
                     Text("\(model.votes) 票")
-                        .opacity(chromeVisible ? 1 : 0)
+                        .opacity(model.chromeVisible ? 1 : 0)
                         .font(.system(size: barSize * 0.72, design: .monospaced))
                         .foregroundStyle(.white.opacity(0.32))
                 }
                 Text("\(Int(model.matchMs))ms")
-                    .opacity(chromeVisible ? 1 : 0)
+                    .opacity(model.chromeVisible ? 1 : 0)
                     .font(.system(size: barSize * 0.72, design: .monospaced))
                     .foregroundStyle(.white.opacity(0.32))
             }
@@ -475,12 +473,4 @@ struct GiantSubtitleView: View {
         return "\(prefix)：\(cue.zh)"
     }
 
-    /// 顶部信息显示 5 秒后自动隐藏，点屏幕重新显示
-    private func revealChrome() {
-        chromeTask?.cancel()
-        chromeVisible = true
-        let work = DispatchWorkItem { chromeVisible = false }
-        chromeTask = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 5.0, execute: work)
-    }
 }
