@@ -10,6 +10,8 @@ import UIKit
 struct GiantSubtitleView: View {
     @ObservedObject var model: AppModel
     @State private var showRadioPrefix = true
+    /// 顶栏（intelBar 含分隔线）的实际高度，用于点击位置分流
+    @State private var topBarHeight: CGFloat = 0
     /// 打开设置面板
     var onOpenSettings: (() -> Void)?
     let size: CGSize
@@ -71,6 +73,13 @@ struct GiantSubtitleView: View {
     var body: some View {
         VStack(spacing: 0) {
             intelBar
+                // 量出顶栏实际高度，供点击分流判定（hudLine2 出现时高度会变化）
+                .background(
+                    GeometryReader { geo in
+                        Color.clear.onAppear { topBarHeight = geo.size.height }
+                            .onChange(of: geo.size.height) { _, h in topBarHeight = h }
+                    }
+                )
             Spacer(minLength: 6)
 
             subtitleBlock
@@ -119,7 +128,18 @@ struct GiantSubtitleView: View {
         }
         .animation(.easeInOut(duration: 0.3), value: model.hudRows.count)
         .contentShape(Rectangle())
-        .onTapGesture { model.revealChrome() }
+        // 按点击位置分流：
+        // - 顶栏（intelBar 高度以内，横向全屏）→ 只唤回顶栏，不切换显隐；
+        //   整条顶栏都算，避免「状态行不响应、两侧空隙却切换」的割裂行为
+        // - 其余区域 → 切换顶栏显隐（可见时立即隐藏并停掉计时，隐藏时唤回并重新计时）
+        .onTapGesture { location in
+            if location.y <= topBarHeight {
+                // 顶栏点击只唤回，不切换显隐
+                model.revealChrome()
+            } else {
+                model.toggleChrome()
+            }
+        }
         .onAppear { model.revealChromeIfNeeded() }
     }
 
