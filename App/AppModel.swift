@@ -1128,7 +1128,7 @@ final class AppModel: ObservableObject {
     /// 音色列表刷新计数（设置页监听它重建列表）
     @Published var speechVoiceEpoch = 0
 
-    /// 主界面顶部信息是否可见（5 秒后自动隐藏，点屏幕恢复）
+    /// 主界面顶部信息是否可见（5 秒无操作自动隐藏，点屏幕切换显示/隐藏）
     @Published var chromeVisible = true
     private var chromeTimer: Timer?
     private var chromeScheduled = false
@@ -1145,6 +1145,16 @@ final class AppModel: ObservableObject {
         chromeVisible = true
         chromeTimer = Timer.scheduledTimer(withTimeInterval: 5.0, repeats: false) { [weak self] _ in
             self?.chromeVisible = false
+        }
+    }
+
+    /// 点屏幕切换顶栏：可见则立即隐藏并停掉计时器，隐藏则重新显示
+    func toggleChrome() {
+        if chromeVisible {
+            chromeTimer?.invalidate()
+            chromeVisible = false
+        } else {
+            revealChrome()
         }
     }
 
