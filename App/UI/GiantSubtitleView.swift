@@ -71,8 +71,6 @@ struct GiantSubtitleView: View {
     var body: some View {
         VStack(spacing: 0) {
             intelBar
-                .opacity(chromeVisible ? 1 : 0)
-                .animation(.easeInOut(duration: 0.35), value: chromeVisible)
             Spacer(minLength: 6)
 
             subtitleBlock
@@ -279,14 +277,17 @@ struct GiantSubtitleView: View {
     private var intelBar: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 10) {
-                Circle()
-                    .fill(model.streamingActive ? streamPink : micYellow)
-                    .frame(width: 9, height: 9)
-
-                Text(model.streamingActive ? "串流" : "麦克风")
-                    .font(.system(size: barSize * 0.8, weight: .semibold))
-                    .foregroundStyle(model.streamingActive ? streamPink : micYellow)
-                    .lineLimit(1)
+                HStack(spacing: 6) {
+                    Circle()
+                        .fill(model.streamingActive ? streamPink : micYellow)
+                        .frame(width: 9, height: 9)
+                    Text(model.streamingActive ? "串流" : "麦克风")
+                        .font(.system(size: barSize * 0.8, weight: .semibold))
+                        .foregroundStyle(model.streamingActive ? streamPink : micYellow)
+                        .lineLimit(1)
+                }
+                .opacity(chromeVisible ? 1 : 0)
+                .animation(.easeInOut(duration: 0.35), value: chromeVisible)
 
                 if !model.hudLine1.isEmpty {
                     Text(model.hudLine1)
@@ -313,10 +314,12 @@ struct GiantSubtitleView: View {
 
                 if model.votes > 0 {
                     Text("\(model.votes) 票")
+                        .opacity(chromeVisible ? 1 : 0)
                         .font(.system(size: barSize * 0.72, design: .monospaced))
                         .foregroundStyle(.white.opacity(0.32))
                 }
                 Text("\(Int(model.matchMs))ms")
+                    .opacity(chromeVisible ? 1 : 0)
                     .font(.system(size: barSize * 0.72, design: .monospaced))
                     .foregroundStyle(.white.opacity(0.32))
             }
