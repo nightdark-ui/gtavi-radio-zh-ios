@@ -10,6 +10,8 @@ import UIKit
 struct GiantSubtitleView: View {
     @ObservedObject var model: AppModel
     @State private var showRadioPrefix = true
+    /// 打开设置面板
+    var onOpenSettings: (() -> Void)?
     let size: CGSize
 
     private var scale: CGFloat { min(max(CGFloat(model.settings.fontScale), 0.8), 1.4) }
@@ -272,6 +274,33 @@ struct GiantSubtitleView: View {
 
     // MARK: - 顶部状态
 
+    /// 顶栏右端为齿轮预留的宽度：44pt 命中区 + 6pt 右边距 + 1pt 文字间隙。
+    /// 视觉圆钮（28pt）居中于命中区，实际视觉间距约 9pt，与左侧音源圆点和文字的间隔接近。
+    private let gearSlot: CGFloat = 51
+
+    /// 顶栏右端的设置按钮：命中区 44×44（HIG 最小可点尺寸），
+    /// 视觉圆钮更小并随字号缩放。
+    /// 以 overlay 叠在状态行末端，不参与布局，故不改变状态行高度与分隔线位置。
+    private var settingsButton: some View {
+        let glyph = min(max(barSize * 1.15, 14), 18)
+        return Button {
+            // 点击时立即重置淡出计时，避免点下去的同时顶栏正在淡出
+            model.revealChrome()
+            onOpenSettings?()
+        } label: {
+            Image(systemName: "gearshape.fill")
+                .font(.system(size: glyph, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.85))
+                .frame(width: 28, height: 28)
+                .background(Circle().fill(Color.white.opacity(0.10)))
+        }
+        .buttonStyle(.plain)
+        .frame(width: 44, height: 44)
+        .contentShape(Circle())
+        .opacity(model.chromeVisible ? 1 : 0)
+        .animation(.easeInOut(duration: 0.35), value: model.chromeVisible)
+    }
+
     private var intelBar: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 10) {
@@ -321,6 +350,13 @@ struct GiantSubtitleView: View {
                     .font(.system(size: barSize * 0.72, design: .monospaced))
                     .foregroundStyle(.white.opacity(0.32))
             }
+            // 文字行右侧为齿轮留位，统计文字不会伸到按钮底下
+            .padding(.trailing, gearSlot)
+            // 齿轮叠在状态行右端：叠放不参与布局，故不改变状态行高度与分隔线位置
+            .overlay(alignment: .trailing) {
+                settingsButton
+                    .padding(.trailing, 6)
+            }
 
             if !model.hudLine2.isEmpty {
                 Text(model.hudLine2)
@@ -329,6 +365,8 @@ struct GiantSubtitleView: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
                     .padding(.leading, barSize * 0.95)
+                    // 同样为齿轮留位，避免长文字伸到按钮下方
+                    .padding(.trailing, gearSlot)
             }
         }
         .padding(.top, 16)

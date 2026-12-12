@@ -8,29 +8,26 @@ private enum SheetKind: String, Identifiable {
 struct RootView: View {
     @ObservedObject var model: AppModel
 
-    @State private var hudVisible = true
-    @State private var hudTick = 0
     @State private var activeSheet: SheetKind?
 
     var body: some View {
         GeometryReader { geo in
             ZStack {
                 Color.black
-                GiantSubtitleView(model: model, size: geo.size)
-                hud
+                GiantSubtitleView(model: model, onOpenSettings: {
+                    activeSheet = .settings
+                }, size: geo.size)
             }
             .frame(width: geo.size.width, height: geo.size.height)
+            // 全屏点击兜底：顶栏自身的 tap 不覆盖整屏，这里保证点任意处都能唤回 chrome
             .contentShape(Rectangle())
-            .simultaneousGesture(TapGesture().onEnded { touch() })
+            .simultaneousGesture(TapGesture().onEnded { model.revealChrome() })
         }
         .background(Color.black.ignoresSafeArea())
-        .task(id: hudTick) {
-            hudVisible = true
-            try? await Task.sleep(nanoseconds: 3_500_000_000)
-            guard !Task.isCancelled else { return }
-            withAnimation(.easeOut(duration: 0.7)) { hudVisible = false }
-        }
-        .sheet(item: $activeSheet) { kind in
+        .sheet(item: $activeSheet, onDismiss: {
+            // 面板打开期间 chrome 会淡出，关闭后唤回
+            model.revealChrome()
+        }) { kind in
             switch kind {
             case .settings:
                 SettingsView(model: model) {
@@ -44,33 +41,5 @@ struct RootView: View {
             }
         }
         .onAppear { model.start() }
-    }
-
-    // MARK: - HUD（3.5 秒无操作自动隐藏）
-
-    private var hud: some View {
-        VStack {
-            HStack(spacing: 12) {
-                Spacer(minLength: 24)
-                Button {
-                    activeSheet = .settings
-                } label: {
-                    Image(systemName: "gearshape.fill")
-                        .font(.system(size: 21, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.85))
-                        .frame(width: 46, height: 46)
-                        .background(Circle().fill(Color.white.opacity(0.10)))
-                }
-            }
-            Spacer()
-        }
-        .padding(.horizontal, 28)
-        .padding(.top, 18)
-        .opacity(hudVisible ? 1 : 0)
-        .allowsHitTesting(hudVisible)
-    }
-
-    private func touch() {
-        hudTick += 1
     }
 }
